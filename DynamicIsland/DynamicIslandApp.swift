@@ -716,6 +716,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Defaults.Keys.migrateCapsLockTintMode()
         Defaults.Keys.migrateThirdPartyDDCIntegration()
         Defaults.Keys.migrateClipboardShortcutToV()
+        Defaults.Keys.migrateClipboardShortcutToControl()
 
         Defaults.publisher(.enableThirdPartyDDCIntegration, options: [])
             .receive(on: DispatchQueue.main)

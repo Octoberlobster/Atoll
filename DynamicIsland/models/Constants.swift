@@ -1496,6 +1496,7 @@ extension Defaults.Keys {
     static let capsLockIndicatorTintMode = Key<CapsLockIndicatorTintMode>("capsLockIndicatorTintMode", default: .white)
     static let didMigrateCapsLockTintMode = Key<Bool>("didMigrateCapsLockTintMode", default: false)
     static let didMigrateClipboardShortcutToV = Key<Bool>("didMigrateClipboardShortcutToV", default: false)
+    static let didMigrateClipboardShortcutToControl = Key<Bool>("didMigrateClipboardShortcutToControl", default: false)
     static let showCapsLockLabel = Key<Bool>("showCapsLockLabel", default: false)
     
     // MARK: ImageService
@@ -1582,6 +1583,20 @@ extension Defaults.Keys {
         }
 
         Defaults[.didMigrateClipboardShortcutToV] = true
+    }
+
+    /// Free Cmd+Shift+V for apps such as Word. Run after the legacy C-to-V migration.
+    /// Stored defaults cannot be distinguished from an explicitly chosen identical shortcut;
+    /// other custom shortcuts and disabled bindings are preserved.
+    static func migrateClipboardShortcutToControl() {
+        guard Defaults[.didMigrateClipboardShortcutToControl] == false else { return }
+
+        let previousDefault = KeyboardShortcuts.Shortcut(.v, modifiers: [.shift, .command])
+        if KeyboardShortcuts.getShortcut(for: .clipboardHistoryPanel) == previousDefault {
+            KeyboardShortcuts.setShortcut(.init(.v, modifiers: [.shift, .control]), for: .clipboardHistoryPanel)
+        }
+
+        Defaults[.didMigrateClipboardShortcutToControl] = true
     }
 
     static func migrateCapsLockTintMode() {

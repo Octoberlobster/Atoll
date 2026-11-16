@@ -19,6 +19,10 @@
 import SwiftUI
 
 struct LockScreenCalendarEventRow: View {
+    // Bound intrinsic sizing too: the lock-screen panel measures an NSHostingView
+    // without a proposed width, so a line limit alone cannot constrain long titles.
+    static let maximumWidth: CGFloat = 420
+
     let line: String
     let isVisible: Bool
     let renderToken: Int
@@ -41,8 +45,10 @@ struct LockScreenCalendarEventRow: View {
                 .allowsTightening(true)
                 .layoutPriority(10)
         }
-        .frame(maxWidth: .infinity, alignment: alignment)
         .padding(.horizontal, 2)
+        .frame(maxWidth: Self.maximumWidth, alignment: alignment)
+        .clipped()
+        .frame(maxWidth: .infinity, alignment: alignment)
         .id(renderToken)
         .opacity(isVisible ? 1 : 0)
         .accessibilityHidden(!isVisible)

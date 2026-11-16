@@ -474,9 +474,6 @@ struct LockScreenWeatherWidget: View {
 	private var stackAlignment: VerticalAlignment { isInline ? .firstTextBaseline : .top }
 	private var stackSpacing: CGFloat { isInline ? 14 : 22 }
 	private var mainRowAlignment: Alignment {
-		if isInline {
-			return shouldCombineFocusAndCalendar ? .center : .leading
-		}
 		return .center
 	}
 	private var secondaryRowAlignment: Alignment { .center }
@@ -685,9 +682,12 @@ struct LockScreenWeatherWidget: View {
 				Text(line)
 					.font(inlinePrimaryFont)
 					.lineLimit(1)
+					.truncationMode(.tail)
 					.minimumScaleFactor(0.85)
 					.allowsTightening(true)
 			}
+			.frame(maxWidth: LockScreenCalendarEventRow.maximumWidth)
+			.clipped()
 			.layoutPriority(2)
 
 			Text("•")
