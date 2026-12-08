@@ -109,6 +109,54 @@ cd /path/to/Atoll
 The installer removes the downloaded DMG after `/Applications/Atoll.app` has
 been verified. Use `--keep-dmg` if you want to retain it.
 
+## Apple Notes Sync
+
+In **Settings → Notes**, enable **Notes** and **Sync with Apple Notes**, then allow
+Atoll to control Notes when macOS requests Automation permission. **Sync Now**
+retries a failed sync; the settings page also links to Automation settings.
+
+Only the **Atoll** folder in Notes’ **default account** participates. Atoll creates
+that folder when exporting the first note. To import existing notes, move them
+into this folder in Apple Notes. Other folders are not read or modified.
+
+Titles and plain text sync when you open the notes tab, close its editor, or
+choose Sync Now. The visible notes list refreshes every 30 seconds. Changes are
+saved locally while typing. Pictures, colors, and pins stay local; text edits
+replace rich formatting, and remote notes with attachments must be edited in
+Apple Notes. Apple Notes handles any iCloud synchronization for its account.
+
+If both copies changed, Atoll keeps the local edit as a **Conflict copy** and
+imports the Apple Notes version. Deleting in Atoll also deletes the linked note
+inside the Atoll folder; failed deletions are retried. A note missing from Apple
+Notes (including locked or moved notes) keeps its local copy and link, rather
+than being automatically deleted or recreated. Unlock or move it back to resume
+syncing. To keep a note only in Apple Notes, move it out of the Atoll folder
+before deleting its local copy.
+
+For focused regression tests after building, run `./scripts/test_apple_notes.sh`.
+This compiles the production sync code and model with a simulated transport; it
+checks AppleScript syntax without executing scripts or opening the Atoll app.
+
+## Apple Reminders
+
+Open the **Reminders** tab and choose **Allow Reminders Access**. Atoll uses the
+same EventKit data as Apple Reminders: adding or completing a task updates the
+selected Apple list directly. Changes from Apple Reminders appear on refresh,
+when the app becomes active, and while the tab remains visible. iCloud lists
+sync to other devices through the Apple account's existing Reminders settings.
+Calendar access is not required for this tab.
+
+Use **Pending**, **Today**, or **Completed**, search, and the list picker to find
+tasks, including reminders without due dates. **+** creates a task in a writable
+list with an optional date and time. Timed tasks get an Apple Reminders alarm;
+notification delivery follows the system's notification settings. Read-only
+lists can be viewed but cannot be changed. Open Apple Reminders for advanced
+editing, recurring-task rules, attachments, and deletion. You can hide the tab
+under **Settings → Calendar → Show Reminders tab**.
+
+Run `./scripts/test_apple_reminders.sh` for isolated regression tests. These use a
+simulated repository and never request permission or modify real reminders.
+
 ## Build Locally
 
 You can build and run Atoll locally without an Apple Developer Program membership. Local builds are unsigned, so macOS may require you to approve the app the first time it launches.

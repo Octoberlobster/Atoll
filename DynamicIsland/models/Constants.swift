@@ -881,10 +881,11 @@ struct NoteItem: Codable, Identifiable, Defaults.Serializable, Hashable {
     var isPinned: Bool = false
     var imageFileName: String? = nil // Store filename instead of raw data
     var appleNotesId: String? = nil
+    var appleNotesSyncSnapshot: AppleNotesSyncSnapshot? = nil
     
     // Internal property for migration
     private enum CodingKeys: String, CodingKey {
-        case id, title, content, creationDate, modificationDate, colorIndex, isPinned, imageFileName, imageData, appleNotesId
+        case id, title, content, creationDate, modificationDate, colorIndex, isPinned, imageFileName, imageData, appleNotesId, appleNotesSyncSnapshot
     }
     
     init(
@@ -919,6 +920,7 @@ struct NoteItem: Codable, Identifiable, Defaults.Serializable, Hashable {
         colorIndex = try container.decode(Int.self, forKey: .colorIndex)
         isPinned = try container.decode(Bool.self, forKey: .isPinned)
         appleNotesId = try container.decodeIfPresent(String.self, forKey: .appleNotesId)
+        appleNotesSyncSnapshot = try container.decodeIfPresent(AppleNotesSyncSnapshot.self, forKey: .appleNotesSyncSnapshot)
         
         // Migration logic: if imageData exists but imageFileName doesn't, save it to disk
         if let data = try container.decodeIfPresent(Data.self, forKey: .imageData) {
@@ -942,6 +944,7 @@ struct NoteItem: Codable, Identifiable, Defaults.Serializable, Hashable {
         try container.encode(isPinned, forKey: .isPinned)
         try container.encode(imageFileName, forKey: .imageFileName)
         try container.encodeIfPresent(appleNotesId, forKey: .appleNotesId)
+        try container.encodeIfPresent(appleNotesSyncSnapshot, forKey: .appleNotesSyncSnapshot)
     }
     
     static let colors: [Color] = [.yellow, .blue, .red, .green, .purple, .orange]
@@ -1036,6 +1039,7 @@ extension Defaults.Keys {
     static let animationTransformOverrides = Key<[String: AnimationTransformConfig]>("animationTransformOverrides", default: [:])
     static let tileShowLabels = Key<Bool>("tileShowLabels", default: false)
     static let showCalendar = Key<Bool>("showCalendar", default: true)
+    static let showRemindersTab = Key<Bool>("showRemindersTab", default: true)
     static let hideCompletedReminders = Key<Bool>("hideCompletedReminders", default: true)
     static let hideAllDayEvents = Key<Bool>("hideAllDayEvents", default: false)
     static let sliderColor = Key<SliderColorEnum>(
@@ -1526,6 +1530,7 @@ extension Defaults.Keys {
     static let enableNoteCharCount = Key<Bool>("enableNoteCharCount", default: true)
     static let savedNotes = Key<[NoteItem]>("savedNotes", default: [])
     static let enableAppleNotesSync = Key<Bool>("enableAppleNotesSync", default: false)
+    static let appleNotesPendingDeletions = Key<[String]>("appleNotesPendingDeletions", default: [])
     static let appleNotesLastSyncDate = Key<Date?>("appleNotesLastSyncDate", default: nil)
     
     // Helper to determine the default media controller based on macOS version

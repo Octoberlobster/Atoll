@@ -31,9 +31,13 @@ struct TabButton: View {
     var body: some View {
         Button(action: onClick) {
             Image(systemName: icon)
+                .fixedSize()
+                .frame(width: AdaptiveTabRow.buttonWidth, height: AdaptiveTabRow.buttonWidth)
                 .contentShape(Capsule())
         }
         .buttonStyle(PlainButtonStyle())
+        .accessibilityLabel(Text(LocalizedStringKey(label)))
+        .help(LocalizedStringKey(label))
     }
 }
 

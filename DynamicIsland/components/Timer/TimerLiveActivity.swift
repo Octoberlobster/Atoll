@@ -130,6 +130,13 @@ struct TimerLiveActivity: View {
         return width
     }
 
+    // The view is centred on the screen, so both wings must reserve equal
+    // space. Otherwise the wider countdown/control wing shifts the central
+    // cutout left and puts the first digits behind the physical camera notch.
+    private var balancedWingWidth: CGFloat {
+        max(leftWingWidth, rightWingWidth)
+    }
+
     private var titleTextWidth: CGFloat {
         measureTextWidth(timerManager.timerName, font: systemFont(size: 12, weight: .medium))
     }
@@ -266,8 +273,10 @@ struct TimerLiveActivity: View {
     private var baseTimerLayout: some View {
         HStack(spacing: 0) {
             leftWingView()
+                .frame(width: balancedWingWidth, alignment: .trailing)
             middleSectionView()
             rightWingView()
+                .frame(width: balancedWingWidth, alignment: .leading)
         }
         .frame(height: adjustedNotchHeight, alignment: .center)
         .contentShape(Rectangle())

@@ -142,6 +142,8 @@ PrivateWorks
 !tests/test_privacy_configuration.py
 !tests/test_timer_lifecycle.py
 *.sh
+!scripts/test_apple_notes.sh
+!scripts/test_apple_reminders.sh
 comparison_report.json
 *.txt
 ANIMATION_DEBUG_GUIDE.md

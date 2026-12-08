@@ -189,6 +189,10 @@ struct ContentView: View {
             return CGSize(width: baseSize.width, height: 250) // Extra height for timer presets
         }
         
+        if coordinator.currentView == .reminders {
+            return CGSize(width: baseSize.width, height: max(baseSize.height, 360))
+        }
+
         if coordinator.currentView == .notes {
             let preferredHeight = coordinator.notesLayoutState.preferredHeight
             let resolvedHeight = max(baseSize.height, preferredHeight)
@@ -867,6 +871,9 @@ struct ContentView: View {
         )
         .animation(nil, value: vm.notchState)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onChange(of: dynamicNotchSize) { _, size in
+            vm.synchronizeOpenContentSize(size)
+        }
         .environmentObject(privacyManager)
         .background(dragDetector)
         .environmentObject(vm)
@@ -1300,6 +1307,8 @@ struct ContentView: View {
                                   NotchColorPickerView()
                             case .notes:
                                 NotchNotesView()
+                            case .reminders:
+                                NotchRemindersView()
                             case .clipboard:
                                 NotchClipboardView()
                             case .terminal:

@@ -106,6 +106,14 @@ struct NotchNotesView: View {
             updateLayoutState()
             syncWithAppleNotes()
         }
+        .task(id: enableAppleNotesSync) {
+            guard enableAppleNotesSync else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(30)) }
+                catch { return }
+                if appleNotesSync.editingNoteID == nil { syncWithAppleNotes() }
+            }
+        }
         .onChange(of: enableAppleNotesSync) { _, isEnabled in
             if isEnabled {
                 syncWithAppleNotes()
@@ -115,6 +123,7 @@ struct NotchNotesView: View {
             if isEditingNewNote || selectedNoteId != nil {
                 persistNote()
             }
+            closeEditor()
             coordinator.notesLayoutState = .list
         }
         .onChange(of: isEditingNewNote) { _, _ in
@@ -139,6 +148,9 @@ struct NotchNotesView: View {
             scheduleAutoSave()
         }
         .onChange(of: editorColorIndex) { _, _ in
+            scheduleAutoSave()
+        }
+        .onChange(of: editorImageData) { _, _ in
             scheduleAutoSave()
         }
     }
@@ -190,6 +202,7 @@ struct NotchNotesView: View {
                 editorImageData = data
                 editorColorIndex = 0
                 editorNoteId = UUID()
+                appleNotesSync.editingNoteID = editorNoteId
                 isEditingNewNote = true
             }
         }
@@ -201,6 +214,7 @@ struct NotchNotesView: View {
         editorImageData = nil
         editorColorIndex = 0
         editorNoteId = UUID()
+        appleNotesSync.editingNoteID = editorNoteId
         isEditingNewNote = true
     }
     
@@ -210,6 +224,7 @@ struct NotchNotesView: View {
         editorImageData = nil
         editorColorIndex = 0 // Default Yellow
         editorNoteId = UUID()
+        appleNotesSync.editingNoteID = editorNoteId
         isEditingNewNote = true
     }
     
@@ -219,6 +234,7 @@ struct NotchNotesView: View {
         editorImageData = note.getImageData() // Load from disk
         editorColorIndex = note.colorIndex
         editorNoteId = note.id
+        appleNotesSync.editingNoteID = note.id
         selectedNoteId = note.id
         isEditingNewNote = false
     }
@@ -230,6 +246,13 @@ struct NotchNotesView: View {
         if !isExistingNote && editorTitle.isEmpty && editorContent.isEmpty && editorImageData == nil {
             return
         }
+
+        // Merely opening a note must not make an old editor look newer than
+        // Apple Notes or rewrite its body and formatting.
+        if let existing = savedNotes.first(where: { $0.id == id }),
+           existing.title == editorTitle, existing.content == editorContent,
+           existing.colorIndex == editorColorIndex,
+           existing.getImageData() == editorImageData { return }
 
         var notes = savedNotes
         let now = Date()
@@ -270,7 +293,7 @@ struct NotchNotesView: View {
         }
 
         savedNotes = notes
-        pushNoteToAppleNotes(noteId: id)
+        // Sync after closing the editor; autosave remains local while typing.
     }
 
     private func scheduleAutoSave() {
@@ -363,35 +386,11 @@ struct NotchNotesView: View {
     }
 
     private func syncWithAppleNotes() {
-        guard enableAppleNotesSync else { return }
-        Task {
-            if let merged = await appleNotesSync.sync(localNotes: savedNotes) {
-                savedNotes = merged
-            }
-        }
-    }
-
-    private func pushNoteToAppleNotes(noteId: UUID) {
-        guard enableAppleNotesSync,
-              let note = savedNotes.first(where: { $0.id == noteId }) else { return }
-
-        Task {
-            if let updated = await appleNotesSync.pushNote(note),
-               let appleNotesId = updated.appleNotesId {
-                var notes = savedNotes
-                if let index = notes.firstIndex(where: { $0.id == noteId }) {
-                    notes[index].appleNotesId = appleNotesId
-                    savedNotes = notes
-                }
-            }
-        }
+        appleNotesSync.requestSync()
     }
 
     private func deleteRemoteNoteIfNeeded(_ note: NoteItem) {
-        guard enableAppleNotesSync, let appleNotesId = note.appleNotesId else { return }
-        Task {
-            await appleNotesSync.deleteRemoteNote(appleNotesId: appleNotesId)
-        }
+        appleNotesSync.queueDeletion(note)
     }
 
     private func cancelEdit() {
@@ -416,11 +415,9 @@ struct NotchNotesView: View {
         autoSaveTask = nil
         isEditingNewNote = false
         selectedNoteId = nil
-        // Tiny delay to clear state after animation
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            editorTitle = ""
-            editorContent = ""
-        }
+        editorNoteId = nil
+        appleNotesSync.editingNoteID = nil
+        syncWithAppleNotes()
         updateLayoutState()
     }
 
@@ -583,6 +580,16 @@ struct NoteListView: View {
             .padding(.horizontal, 16) // Reduced from 20
             .padding(.top, 8)
             .padding(.bottom, isSearchExpanded ? 4 : 2)
+
+            if enableAppleNotesSync, let error = appleNotesSync.lastError {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .lineLimit(3)
+                    .help(error)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 4)
+            }
 
             if isSearchExpanded {
                 VStack(spacing: 6) {

@@ -16,25 +16,13 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 
-import Foundation
+import AppKit
+import Combine
 import Defaults
 
-#if canImport(AppKit)
-import AppKit
-#endif
-
-enum AppleNotesSyncError: LocalizedError {
-    case automationDenied
-    case scriptFailed(String)
-
-    var errorDescription: String? {
-        switch self {
-        case .automationDenied:
-            return String(localized: "Allow Atoll to control Notes in System Settings → Privacy & Security → Automation.")
-        case .scriptFailed(let message):
-            return message
-        }
-    }
+struct AppleNotesSyncSnapshot: Codable, Hashable {
+    var title: String
+    var content: String
 }
 
 struct RemoteAppleNote: Sendable {
@@ -44,373 +32,204 @@ struct RemoteAppleNote: Sendable {
     let creationDate: Date
     let modificationDate: Date
     let atollId: UUID?
+    var htmlBody: String = ""
+
+    var snapshot: AppleNotesSyncSnapshot {
+        AppleNotesSyncSnapshot(title: title, content: content)
+    }
 }
 
+@MainActor
+protocol AppleNotesTransport {
+    func fetchNotes() async throws -> [RemoteAppleNote]
+    func save(_ note: NoteItem, replacing remote: RemoteAppleNote?) async throws -> RemoteAppleNote
+    func delete(id: String) async throws
+}
+
+/// Owns persistence as well as the serial sync queue. Views must never write a
+/// pre-await snapshot over the store: the user may have edited it in the meantime.
 @MainActor
 final class AppleNotesSyncManager: ObservableObject {
     static let shared = AppleNotesSyncManager()
 
     @Published private(set) var isSyncing = false
     @Published private(set) var lastError: String?
+    var editingNoteID: UUID?
 
-    private static let syncFolderName = "Atoll"
-    private static let fieldSeparator = "\u{241F}"
-    private static let recordSeparator = "\u{241E}"
-    private static let atollTagPattern = #"<!--atoll:id=([0-9A-Fa-f-]{36})-->"#
-
+    private let transport: any AppleNotesTransport
+    private let isEnabled: () -> Bool
+    private let readNotes: () -> [NoteItem]
+    private let writeNotes: ([NoteItem]) -> Void
+    private let readDeletions: () -> [String]
+    private let writeDeletions: ([String]) -> Void
+    private let didSync: (Date) -> Void
     private var syncTask: Task<Void, Never>?
+    private var needsSync = false
 
-    private init() {}
+    init(
+        transport: (any AppleNotesTransport)? = nil,
+        isEnabled: @escaping () -> Bool = { Defaults[.enableAppleNotesSync] },
+        readNotes: @escaping () -> [NoteItem] = { Defaults[.savedNotes] },
+        writeNotes: @escaping ([NoteItem]) -> Void = { Defaults[.savedNotes] = $0 },
+        readDeletions: @escaping () -> [String] = { Defaults[.appleNotesPendingDeletions] },
+        writeDeletions: @escaping ([String]) -> Void = { Defaults[.appleNotesPendingDeletions] = $0 },
+        didSync: @escaping (Date) -> Void = { Defaults[.appleNotesLastSyncDate] = $0 }
+    ) {
+        self.transport = transport ?? AppleNotesScriptTransport()
+        self.isEnabled = isEnabled
+        self.readNotes = readNotes
+        self.writeNotes = writeNotes
+        self.readDeletions = readDeletions
+        self.writeDeletions = writeDeletions
+        self.didSync = didSync
+    }
 
-    func requestSync(localNotes: [NoteItem]) {
-        guard Defaults[.enableAppleNotesSync] else { return }
-        syncTask?.cancel()
+    func requestSync() {
+        guard isEnabled() else { return }
+        needsSync = true
+        guard syncTask == nil else { return }
+        isSyncing = true
         syncTask = Task { [weak self] in
             guard let self else { return }
-            _ = await self.sync(localNotes: localNotes)
-        }
-    }
-
-    @discardableResult
-    func sync(localNotes: [NoteItem]) async -> [NoteItem]? {
-        guard Defaults[.enableAppleNotesSync] else { return nil }
-        guard !isSyncing else { return nil }
-
-        isSyncing = true
-        lastError = nil
-        defer { isSyncing = false }
-
-        do {
-            let remoteNotes = try await fetchRemoteNotes()
-            var merged = try await merge(localNotes: localNotes, remoteNotes: remoteNotes)
-            merged = try await pushUnlinkedLocalNotes(merged)
-            Defaults[.appleNotesLastSyncDate] = Date()
-            return merged
-        } catch {
-            lastError = error.localizedDescription
-            return nil
-        }
-    }
-
-    func pushNote(_ note: NoteItem) async -> NoteItem? {
-        guard Defaults[.enableAppleNotesSync] else { return nil }
-
-        do {
-            if let appleNotesId = note.appleNotesId {
-                try await updateRemoteNote(id: appleNotesId, note: note)
-                return note
-            } else {
-                let newId = try await createRemoteNote(note)
-                var updated = note
-                updated.appleNotesId = newId
-                return updated
+            defer {
+                self.isSyncing = false
+                self.syncTask = nil
             }
-        } catch {
-            lastError = error.localizedDescription
-            return nil
-        }
-    }
-
-    func deleteRemoteNote(appleNotesId: String) async {
-        guard Defaults[.enableAppleNotesSync] else { return }
-
-        do {
-            try await deleteRemoteNote(id: appleNotesId)
-        } catch {
-            lastError = error.localizedDescription
-        }
-    }
-
-    // MARK: - Merge
-
-    private func merge(localNotes: [NoteItem], remoteNotes: [RemoteAppleNote]) async throws -> [NoteItem] {
-        var notes = localNotes
-        // Apple Notes 可能回吐同 id 的重复条目（跨账户/重复抓取），uniqueKeysWithValues 遇重复会 fatalError。
-        // 改用 uniquingKeysWith，冲突时保留修改时间更新的一条。
-        var remoteById = Dictionary(
-            remoteNotes.map { ($0.id, $0) },
-            uniquingKeysWith: { lhs, rhs in rhs.modificationDate > lhs.modificationDate ? rhs : lhs }
-        )
-        var linkedRemoteIds = Set<String>()
-
-        for index in notes.indices {
-            guard let appleNotesId = notes[index].appleNotesId,
-                  let remote = remoteById[appleNotesId] else { continue }
-
-            linkedRemoteIds.insert(appleNotesId)
-
-            if remote.modificationDate > notes[index].modificationDate {
-                applyRemote(remote, to: &notes[index])
-            } else if notes[index].modificationDate > remote.modificationDate {
-                try await updateRemoteNote(id: appleNotesId, note: notes[index])
-            }
-        }
-
-        // 遍历去重后的 remoteById.values 而非原始 remoteNotes：否则同 id 的旧副本可能先被
-        // 处理并占位，新副本被跳过，atollId 匹配与新笔记导入的结果就会依赖数组顺序。
-        for remote in remoteById.values where !linkedRemoteIds.contains(remote.id) {
-            if let atollId = remote.atollId,
-               let index = notes.firstIndex(where: { $0.id == atollId }) {
-                linkedRemoteIds.insert(remote.id)
-                notes[index].appleNotesId = remote.id
-                if remote.modificationDate > notes[index].modificationDate {
-                    applyRemote(remote, to: &notes[index])
+            self.lastError = nil
+            do {
+                while self.needsSync && self.isEnabled() {
+                    self.needsSync = false
+                    try await self.syncOnce()
                 }
-                continue
+                if self.isEnabled() { self.didSync(Date()) }
+            } catch {
+                self.lastError = error.localizedDescription
             }
-
-            let imported = NoteItem(
-                title: sanitizedTitle(remote.title),
-                content: remote.content,
-                creationDate: remote.creationDate,
-                modificationDate: remote.modificationDate,
-                colorIndex: 0,
-                appleNotesId: remote.id
-            )
-            notes.append(imported)
-            linkedRemoteIds.insert(remote.id)
-        }
-
-        notes.removeAll { note in
-            guard let appleNotesId = note.appleNotesId else { return false }
-            return !linkedRemoteIds.contains(appleNotesId) && remoteById[appleNotesId] == nil
-        }
-
-        return notes.sorted { lhs, rhs in
-            if lhs.isPinned != rhs.isPinned { return lhs.isPinned && !rhs.isPinned }
-            return lhs.modificationDate > rhs.modificationDate
         }
     }
 
-    private func pushUnlinkedLocalNotes(_ notes: [NoteItem]) async throws -> [NoteItem] {
-        var updated = notes
-        for index in updated.indices where updated[index].appleNotesId == nil {
-            let newId = try await createRemoteNote(updated[index])
-            updated[index].appleNotesId = newId
+    func sync() async {
+        requestSync()
+        await syncTask?.value
+    }
+
+    /// Tombstones survive failures and restarts, so a failed deletion is not
+    /// silently re-imported on the next refresh.
+    func queueDeletion(_ note: NoteItem) {
+        guard isEnabled(), let id = note.appleNotesId else { return }
+        enqueueDeletion(id)
+    }
+
+    private func enqueueDeletion(_ id: String) {
+        var pending = readDeletions()
+        if !pending.contains(id) {
+            pending.append(id)
+            writeDeletions(pending)
         }
-        return updated
+        requestSync()
     }
 
-    private func applyRemote(_ remote: RemoteAppleNote, to note: inout NoteItem) {
-        note.title = sanitizedTitle(remote.title)
-        note.content = remote.content
-        note.creationDate = remote.creationDate
-        note.modificationDate = remote.modificationDate
-        note.appleNotesId = remote.id
-    }
+    private func syncOnce() async throws {
+        for id in readDeletions() {
+            guard isEnabled() else { return }
+            try await transport.delete(id: id)
+            writeDeletions(readDeletions().filter { $0 != id })
+        }
+        guard isEnabled() else { return }
+        let fetched = try await transport.fetchNotes()
+        guard isEnabled() else { return }
+        let remoteByID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: {
+            $1.modificationDate > $0.modificationDate ? $1 : $0
+        })
+        let localIDs = readNotes().map(\.id)
+        var linkedIDs = Set(readNotes().compactMap(\.appleNotesId))
 
-    private func sanitizedTitle(_ title: String) -> String {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? String(localized: "Untitled Note") : trimmed
-    }
-
-    // MARK: - AppleScript bridge
-
-    private func fetchRemoteNotes() async throws -> [RemoteAppleNote] {
-        let script = """
-        set fieldSep to "\(Self.fieldSeparator)"
-        set recordSep to "\(Self.recordSeparator)"
-        tell application "Notes"
-            set epoch to (current date)
-            set hours of epoch to 0
-            set minutes of epoch to 0
-            set seconds of epoch to 0
-            set year of epoch to 1970
-            set month of epoch to January
-            set day of epoch to 1
-            set chunks to {}
-            repeat with n in notes of default account
-                if password protected of n is false then
-                    set notePlain to plaintext of n
-                    set notePlain to my sanitizeField(notePlain, fieldSep, recordSep)
-                    set atollId to my extractAtollId(body of n)
-                    set chunk to (id of n) & fieldSep & (name of n) & fieldSep & ((creation date of n) - epoch as string) & fieldSep & ((modification date of n) - epoch as string) & fieldSep & notePlain & fieldSep & atollId
-                    set end of chunks to chunk
-                end if
-            end repeat
-            set AppleScript's text item delimiters to recordSep
-            return chunks as text
-        end tell
-
-        on sanitizeField(txt, fieldSep, recordSep)
-            set AppleScript's text item delimiters to fieldSep
-            set parts to text items of txt
-            set AppleScript's text item delimiters to " "
-            set txt to parts as text
-            set AppleScript's text item delimiters to recordSep
-            set parts to text items of txt
-            set AppleScript's text item delimiters to " "
-            return parts as text
-        end sanitizeField
-
-        on extractAtollId(noteBody)
-            if noteBody does not contain "atoll:id=" then return ""
-            set AppleScript's text item delimiters to "atoll:id="
-            set tail to item 2 of (text items of noteBody)
-            set AppleScript's text item delimiters to "-->"
-            return item 1 of (text items of tail)
-        end extractAtollId
-        """
-
-        let output = try await runScriptReturningString(script)
-        return parseRemoteNotes(output)
-    }
-
-    private func parseRemoteNotes(_ payload: String) -> [RemoteAppleNote] {
-        guard !payload.isEmpty else { return [] }
-
-        return payload
-            .split(separator: Character(Self.recordSeparator), omittingEmptySubsequences: true)
-            .compactMap { record in
-                let fields = record.split(separator: Character(Self.fieldSeparator), maxSplits: 5, omittingEmptySubsequences: false)
-                guard fields.count >= 5 else { return nil }
-
-                let id = String(fields[0])
-                let title = String(fields[1])
-                guard let created = parseAppleScriptSeconds(String(fields[2])),
-                      let modified = parseAppleScriptSeconds(String(fields[3])) else { return nil }
-
-                let content = String(fields[4])
-                let atollId = fields.count > 5
-                    ? UUID(uuidString: String(fields[5]))
-                    : extractAtollId(from: content)
-
-                return RemoteAppleNote(
-                    id: id,
-                    title: title,
-                    content: content,
-                    creationDate: created,
-                    modificationDate: modified,
-                    atollId: atollId
+        for id in localIDs {
+            guard isEnabled() else { return }
+            guard id != editingNoteID,
+                  let local = readNotes().first(where: { $0.id == id }) else { continue }
+            let remote = local.appleNotesId.flatMap { remoteByID[$0] }
+                ?? remoteByID.values.first(where: { $0.atollId == id })
+            if let remote {
+                linkedIDs.insert(remote.id)
+                guard !readDeletions().contains(remote.id) else { continue }
+                let localSnapshot = AppleNotesSyncSnapshot(
+                    title: AppleNotesScriptTransport.normalizedTitle(local.title),
+                    content: AppleNotesScriptTransport.normalizedContent(local.content)
                 )
+                if localSnapshot == remote.snapshot {
+                    checkpoint(remote, localID: id)
+                } else if let baseline = local.appleNotesSyncSnapshot,
+                          baseline == remote.snapshot {
+                    // Only Atoll changed. Checkpoint after each write, even if a
+                    // later note fails, so retries do not duplicate creations.
+                    let saved = try await transport.save(local, replacing: remote)
+                    checkpoint(saved, localID: id)
+                } else {
+                    var notes = readNotes()
+                    guard let index = notes.firstIndex(where: { $0.id == id }) else { continue }
+                    // Both sides changed (or an old link has no baseline).
+                    // Keep the local version as a separate, visible note.
+                    if local.appleNotesSyncSnapshot != localSnapshot {
+                        var copy = local
+                        copy.id = UUID()
+                        copy.title += " " + String(localized: "(Conflict copy)")
+                        copy.appleNotesId = nil
+                        copy.appleNotesSyncSnapshot = nil
+                        // Each note owns its image file; do not share a deletable file.
+                        if let image = local.getImageData() {
+                            let filename = "note_image_\(copy.id.uuidString).png"
+                            try image.write(to: NoteItem.noteImageDataDirectory.appendingPathComponent(filename))
+                            copy.imageFileName = filename
+                        } else {
+                            copy.imageFileName = nil
+                        }
+                        notes.append(copy)
+                        needsSync = true
+                    }
+                    notes[index].title = remote.title
+                    notes[index].content = remote.content
+                    notes[index].modificationDate = remote.modificationDate
+                    notes[index].appleNotesId = remote.id
+                    notes[index].appleNotesSyncSnapshot = remote.snapshot
+                    writeNotes(notes)
+                }
+            } else if local.appleNotesId == nil {
+                let saved = try await transport.save(local, replacing: nil)
+                linkedIDs.insert(saved.id)
+                checkpoint(saved, localID: id)
             }
-    }
-
-    private func parseAppleScriptSeconds(_ raw: String) -> Date? {
-        let normalized = raw
-            .replacingOccurrences(of: ",", with: ".")
-            .replacingOccurrences(of: "E+", with: "e")
-        guard let seconds = Double(normalized) else { return nil }
-        return Date(timeIntervalSince1970: seconds)
-    }
-
-    private func extractAtollId(from content: String) -> UUID? {
-        guard let regex = try? NSRegularExpression(pattern: Self.atollTagPattern) else { return nil }
-        let range = NSRange(content.startIndex..<content.endIndex, in: content)
-        guard let match = regex.firstMatch(in: content, range: range),
-              let idRange = Range(match.range(at: 1), in: content) else { return nil }
-        return UUID(uuidString: String(content[idRange]))
-    }
-
-    private func createRemoteNote(_ note: NoteItem) async throws -> String {
-        try await ensureSyncFolderExists()
-
-        let title = appleScriptEscape(sanitizedTitle(note.title))
-        let body = appleScriptEscape(htmlBody(for: note))
-
-        let script = """
-        tell application "Notes"
-            set newNote to make new note at folder "\(Self.syncFolderName)" of default account with properties {name:"\(title)", body:"\(body)"}
-            return id of newNote
-        end tell
-        """
-
-        return try await runScriptReturningString(script)
-    }
-
-    private func updateRemoteNote(id: String, note: NoteItem) async throws {
-        let title = appleScriptEscape(sanitizedTitle(note.title))
-        let body = appleScriptEscape(htmlBody(for: note))
-        let escapedId = appleScriptEscape(id)
-
-        let script = """
-        tell application "Notes"
-            set targetNote to first note whose id is "\(escapedId)"
-            set name of targetNote to "\(title)"
-            set body of targetNote to "\(body)"
-        end tell
-        """
-
-        try await runScriptVoid(script)
-    }
-
-    private func deleteRemoteNote(id: String) async throws {
-        let escapedId = appleScriptEscape(id)
-        let script = """
-        tell application "Notes"
-            set matches to every note whose id is "\(escapedId)"
-            if (count of matches) > 0 then
-                delete item 1 of matches
-            end if
-        end tell
-        """
-        try await runScriptVoid(script)
-    }
-
-    private func ensureSyncFolderExists() async throws {
-        let script = """
-        tell application "Notes"
-            try
-                set _folder to folder "\(Self.syncFolderName)" of default account
-            on error
-                make new folder at default account with properties {name:"\(Self.syncFolderName)"}
-            end try
-        end tell
-        """
-        try await runScriptVoid(script)
-    }
-
-    private func htmlBody(for note: NoteItem) -> String {
-        let escaped = note.content
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
-
-        let html = escaped
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { line in
-                if line.isEmpty { return "<div><br></div>" }
-                return "<div>\(line)</div>"
-            }
-            .joined()
-
-        return html + "<!--atoll:id=\(note.id.uuidString)-->"
-    }
-
-    private func appleScriptEscape(_ value: String) -> String {
-        value
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\r\n", with: "\\n")
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "\\n")
-    }
-
-    private func runScriptReturningString(_ script: String) async throws -> String {
-        let descriptor = try await executeScript(script)
-        guard let value = descriptor.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines) else {
-            throw AppleNotesSyncError.scriptFailed(String(localized: "Notes returned an empty response."))
+            // A missing remote might be locked, moved, or not downloaded yet.
+            // Keep its local copy and link instead of inferring a deletion.
         }
-        return value
-    }
 
-    private func runScriptVoid(_ script: String) async throws {
-        _ = try await executeScript(script)
-    }
-
-    private func executeScript(_ script: String) async throws -> NSAppleEventDescriptor {
-        do {
-            guard let descriptor = try await AppleScriptHelper.execute(script) else {
-                throw AppleNotesSyncError.scriptFailed(String(localized: "Notes script returned no result."))
-            }
-            return descriptor
-        } catch let error as NSError {
-            if error.domain == "AppleScriptError", (error.userInfo["NSAppleScriptErrorNumber"] as? Int) == -1743 {
-                throw AppleNotesSyncError.automationDenied
-            }
-            let message = (error.userInfo["NSAppleScriptErrorMessage"] as? String) ?? error.localizedDescription
-            throw AppleNotesSyncError.scriptFailed(message)
+        for remote in remoteByID.values {
+            guard isEnabled() else { return }
+            guard !linkedIDs.contains(remote.id),
+                  !readDeletions().contains(remote.id) else { continue }
+            if let localID = remote.atollId, localID == editingNoteID { continue }
+            var notes = readNotes()
+            guard !notes.contains(where: { $0.appleNotesId == remote.id }) else { continue }
+            var note = NoteItem(
+                title: remote.title, content: remote.content,
+                creationDate: remote.creationDate, modificationDate: remote.modificationDate,
+                colorIndex: 0, appleNotesId: remote.id
+            )
+            note.appleNotesSyncSnapshot = remote.snapshot
+            notes.append(note)
+            writeNotes(notes)
         }
+    }
+
+    private func checkpoint(_ remote: RemoteAppleNote, localID: UUID) {
+        var notes = readNotes()
+        guard let index = notes.firstIndex(where: { $0.id == localID }) else {
+            // A note can be deleted while its creation is awaiting Apple Events.
+            enqueueDeletion(remote.id)
+            return
+        }
+        notes[index].appleNotesId = remote.id
+        notes[index].appleNotesSyncSnapshot = remote.snapshot
+        writeNotes(notes)
     }
 }

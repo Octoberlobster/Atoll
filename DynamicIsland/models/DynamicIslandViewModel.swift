@@ -418,9 +418,28 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
         focusClipboardTabIfNeeded()
     }
     
+    /// ContentView also has tab-specific sizes (including Reminders). Keep the
+    /// AppKit panel and hit-test bounds in step when an already-open tab changes
+    /// its size; otherwise the taller SwiftUI content clips the header.
+    func synchronizeOpenContentSize(_ size: CGSize) {
+        guard notchState == .open, size.width > 0, size.height > 0,
+              notchSize != size else { return }
+        notchSize = size
+        AppDelegate.shared?.ensureWindowSize(
+            addShadowPadding(to: size, isMinimalistic: Defaults[.enableMinimalisticUI]),
+            animated: false,
+            force: false
+        )
+    }
+
     private func calculateDynamicNotchSize() -> CGSize {
         let baseSize = Defaults[.enableMinimalisticUI] ? minimalisticOpenNotchSize(isDynamicIslandMode: shouldUseDynamicIslandMode(for: screen)) : openNotchSize
         var adjustedSize = baseSize
+
+        if coordinator.currentView == .reminders {
+            adjustedSize.height = max(adjustedSize.height, 360)
+            return adjustedSize
+        }
 
         if coordinator.currentView == .notes || coordinator.currentView == .clipboard {
             let preferred = coordinator.notesLayoutState.preferredHeight

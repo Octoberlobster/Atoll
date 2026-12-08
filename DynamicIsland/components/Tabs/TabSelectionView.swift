@@ -44,6 +44,8 @@ struct TabModel: Identifiable {
 }
 
 struct TabSelectionView: View {
+    @EnvironmentObject private var vm: DynamicIslandViewModel
+    @State private var scrollSuppressionToken = UUID()
     @ObservedObject var coordinator = DynamicIslandViewCoordinator.shared
     @ObservedObject private var extensionNotchExperienceManager = ExtensionNotchExperienceManager.shared
     @StateObject private var quickShareService = QuickShareService.shared
@@ -56,6 +58,7 @@ struct TabSelectionView: View {
     @Default(.enableThirdPartyExtensions) private var enableThirdPartyExtensions
     @Default(.enableExtensionNotchExperiences) private var enableExtensionNotchExperiences
     @Default(.enableExtensionNotchTabs) private var enableExtensionNotchTabs
+    @Default(.showRemindersTab) private var showRemindersTab
     @Default(.showCalendar) private var showCalendar
     @Default(.showMirror) private var showMirror
     @Default(.showStandardMediaControls) private var showStandardMediaControls
@@ -92,6 +95,9 @@ struct TabSelectionView: View {
             let icon = Defaults[.enableNotes] ? "note.text" : "doc.on.clipboard"
             tabsArray.append(TabModel(label: label, icon: icon, view: .notes))
         }
+        if showRemindersTab {
+            tabsArray.append(TabModel(label: "Reminders", icon: "checklist", view: .reminders))
+        }
         if Defaults[.enableTerminalFeature] {
             tabsArray.append(TabModel(label: "Terminal", icon: "apple.terminal", view: .terminal))
         }
@@ -113,9 +119,25 @@ struct TabSelectionView: View {
         }
         return tabsArray
     }
+    private var selectedTabID: String? {
+        tabs.first(where: { isSelected($0) })?.id
+    }
+
     var body: some View {
-        HStack(spacing: 24) {
-            ForEach(Array(tabs.enumerated()), id: \.element.id) { idx, tab in
+        AdaptiveTabRow(itemCount: tabs.count, selectedID: selectedTabID) { spacing in
+            tabRow(spacing: spacing)
+        }
+        .onAppear {
+            ensureValidSelection(with: tabs)
+        }
+        .onChange(of: showRemindersTab) { _, _ in ensureValidSelection(with: tabs) }
+        .onHover { vm.setScrollGestureSuppression($0, token: scrollSuppressionToken) }
+        .onDisappear { vm.setScrollGestureSuppression(false, token: scrollSuppressionToken) }
+    }
+
+    private func tabRow(spacing: CGFloat) -> some View {
+        HStack(spacing: spacing) {
+            ForEach(tabs) { tab in
                 let isSelected = isSelected(tab)
                 let activeAccent = tab.accentColor ?? .white
 
@@ -126,7 +148,8 @@ struct TabSelectionView: View {
                     }
                     coordinator.currentView = tab.view
                 }
-                .frame(height: 26)
+                .frame(width: AdaptiveTabRow.buttonWidth, height: AdaptiveTabRow.buttonWidth)
+                .id(tab.id)
                 .foregroundStyle(isSelected ? activeAccent : .gray)
                 .background {
                     if isSelected {
@@ -144,10 +167,6 @@ struct TabSelectionView: View {
 
                 
             }
-        }
-        .clipShape(Capsule())
-        .onAppear {
-            ensureValidSelection(with: tabs)
         }
     }
 

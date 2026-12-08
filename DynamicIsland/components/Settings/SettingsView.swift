@@ -3732,6 +3732,14 @@ struct CalendarSettings: View {
 
     var body: some View {
         Form {
+            Section("Apple Reminders") {
+                Defaults.Toggle(key: .showRemindersTab) {
+                    Text("Show Reminders tab")
+                }
+                Text("View and add reminders directly in your Apple Reminders lists. Allow Reminders access from the tab to get started.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
             if !calendarManager.hasCalendarAccess || !calendarManager.hasReminderAccess {
                 Text("Calendar or Reminder access is denied. Please enable it in System Settings.")
                     .foregroundColor(.red)
@@ -9273,10 +9281,7 @@ struct NotesSettingsView: View {
                     if enableAppleNotesSync {
                         Button {
                             Task {
-                                let notes = Defaults[.savedNotes]
-                                if let merged = await appleNotesSync.sync(localNotes: notes) {
-                                    Defaults[.savedNotes] = merged
-                                }
+                                await appleNotesSync.sync()
                             }
                         } label: {
                             HStack {
@@ -9291,6 +9296,12 @@ struct NotesSettingsView: View {
                         .disabled(appleNotesSync.isSyncing)
                         .settingsHighlight(id: highlightID("Sync Now"))
 
+                        Button("Open Apple Notes") {
+                            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Notes") {
+                                NSWorkspace.shared.openApplication(at: url, configuration: .init())
+                            }
+                        }
+
                         if let lastSync = appleNotesLastSyncDate {
                             LabeledContent("Last synced") {
                                 Text(lastSync, style: .relative)
@@ -9302,18 +9313,26 @@ struct NotesSettingsView: View {
                             Text(error)
                                 .font(.caption)
                                 .foregroundStyle(.red)
+                            Button("Open Automation Settings") {
+                                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }
                         }
                     }
                 } header: {
                     Text("Apple Notes")
                 } footer: {
-                    Text("Two-way sync with the macOS Notes app. Notes created in Atoll appear in the Atoll folder in Notes, and your existing Apple Notes are imported into the notch. Grant Automation permission for Notes when prompted.")
+                    Text("Sync titles and text with the Atoll folder in Apple Notes’ default account. Move existing notes into that folder to import them. Sync runs when you open the notes tab, close an editor, or tap Sync Now; the list also refreshes every 30 seconds while visible. Images, colors, and pins stay in Atoll. Editing text replaces rich formatting; notes with attachments must be edited in Apple Notes. Conflicting edits are kept as separate notes. Deleting in Atoll also deletes the linked note in that folder; notes missing from Apple Notes keep their local copies. Allow Automation access when prompted.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
         }
         .navigationTitle("Notes")
+        .onChange(of: enableAppleNotesSync) { _, enabled in
+            if enabled { appleNotesSync.requestSync() }
+        }
     }
 }
 

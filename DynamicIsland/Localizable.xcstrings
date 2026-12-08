@@ -1,6 +1,386 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Apple Reminders" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 提醒事項"
+          }
+        }
+      }
+    },
+    "Show Reminders tab" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示提醒事項分頁"
+          }
+        }
+      }
+    },
+    "View and add reminders directly in your Apple Reminders lists. Allow Reminders access from the tab to get started." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接查看 Apple 提醒事項的清單並新增待辦。請從提醒事項分頁允許存取權限。"
+          }
+        }
+      }
+    },
+    "Pending reminders" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待辦"
+          }
+        }
+      }
+    },
+    "Today's reminders" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天"
+          }
+        }
+      }
+    },
+    "Completed reminders" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成"
+          }
+        }
+      }
+    },
+    "Allow Atoll to access Reminders in System Settings → Privacy & Security → Reminders." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「系統設定 → 隱私權與安全性 → 提醒事項」允許 Atoll 存取。"
+          }
+        }
+      }
+    },
+    "Enter a reminder title." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸入提醒事項標題。"
+          }
+        }
+      }
+    },
+    "Choose a writable list in Apple Reminders, then refresh." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在 Apple 提醒事項中選擇可編輯的清單，再重新整理。"
+          }
+        }
+      }
+    },
+    "This reminder is no longer available. Refresh the list." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到這則提醒事項，請重新整理清單。"
+          }
+        }
+      }
+    },
+    "Apple Reminders could not be loaded. Your existing reminders have been kept. Try again." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入 Apple 提醒事項。已保留目前的清單，請再試一次。"
+          }
+        }
+      }
+    },
+    "Open Apple Reminders" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Apple 提醒事項"
+          }
+        }
+      }
+    },
+    "Refresh reminders" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新整理提醒事項"
+          }
+        }
+      }
+    },
+    "New reminder" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增提醒事項"
+          }
+        }
+      }
+    },
+    "Connect Apple Reminders" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連結 Apple 提醒事項"
+          }
+        }
+      }
+    },
+    "View your lists, add reminders, and mark them complete in Atoll. Changes also appear in Apple Reminders." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Atoll 查看清單、新增提醒事項或勾選完成，變更會同步顯示在 Apple 提醒事項。"
+          }
+        }
+      }
+    },
+    "Allow Reminders Access" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許存取提醒事項"
+          }
+        }
+      }
+    },
+    "Open Reminders Settings" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟提醒事項權限設定"
+          }
+        }
+      }
+    },
+    "Reminder status" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒事項狀態"
+          }
+        }
+      }
+    },
+    "Reminder list" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒事項清單"
+          }
+        }
+      }
+    },
+    "All reminder lists" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有清單"
+          }
+        }
+      }
+    },
+    "Search reminders…" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋提醒事項…"
+          }
+        }
+      }
+    },
+    "Create a list in Apple Reminders, then refresh to get started." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在 Apple 提醒事項建立清單，再重新整理。"
+          }
+        }
+      }
+    },
+    "No reminders in this view." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒有符合條件的提醒事項。"
+          }
+        }
+      }
+    },
+    "Mark incomplete" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標示為未完成"
+          }
+        }
+      }
+    },
+    "Mark complete" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標示為完成"
+          }
+        }
+      }
+    },
+    "Reminder title" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提醒事項標題"
+          }
+        }
+      }
+    },
+    "Reminder details (optional)" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "補充說明（選填）"
+          }
+        }
+      }
+    },
+    "Due date" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到期日期"
+          }
+        }
+      }
+    },
+    "Include time" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指定時間"
+          }
+        }
+      }
+    },
+    "Due time" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到期時間"
+          }
+        }
+      }
+    },
+    "Timed reminders use Apple Reminders notifications, even when Atoll is closed." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指定時間的通知由 Apple 提醒事項管理，關閉 Atoll 後仍可提醒。"
+          }
+        }
+      }
+    },
+    "Add Reminder" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入提醒事項"
+          }
+        }
+      }
+    },
+    "Open Apple Notes" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Apple 備忘錄"
+          }
+        }
+      }
+    },
+    "Open Automation Settings" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟自動化權限設定"
+          }
+        }
+      }
+    },
+    "(Conflict copy)" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（衝突副本）"
+          }
+        }
+      }
+    },
+    "Apple Notes returned an incomplete response. Your local notes have been kept. Try syncing again." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 備忘錄回傳的資料不完整。已保留本機筆記，請再次同步。"
+          }
+        }
+      }
+    },
+    "Sync titles and text with the Atoll folder in Apple Notes’ default account. Move existing notes into that folder to import them. Sync runs when you open the notes tab, close an editor, or tap Sync Now; the list also refreshes every 30 seconds while visible. Images, colors, and pins stay in Atoll. Editing text replaces rich formatting; notes with attachments must be edited in Apple Notes. Conflicting edits are kept as separate notes. Deleting in Atoll also deletes the linked note in that folder; notes missing from Apple Notes keep their local copies. Allow Automation access when prompted." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步 Apple 備忘錄預設帳號中「Atoll」資料夾的標題與文字。將現有備忘錄移入該資料夾即可匯入。開啟筆記分頁、關閉編輯器或按下「立即同步」時會同步；清單顯示時每 30 秒重新整理。圖片、顏色及置頂狀態僅保留在 Atoll。編輯文字會取代原有格式；含附件的筆記請在 Apple 備忘錄中編輯。同時修改的內容會保留為不同筆記。在 Atoll 刪除也會刪除該資料夾中對應的備忘錄；Apple 備忘錄中找不到的筆記仍保留本機副本。首次使用時請允許自動化存取。"
+          }
+        }
+      }
+    },
     "" : {
       "localizations" : {
         "ar" : {
