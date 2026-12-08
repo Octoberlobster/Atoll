@@ -142,6 +142,7 @@ PrivateWorks
 !tests/test_privacy_configuration.py
 !tests/test_timer_lifecycle.py
 *.sh
+!scripts/update_local.sh
 !scripts/test_apple_notes.sh
 !scripts/test_apple_reminders.sh
 !scripts/test_calendar_access.sh

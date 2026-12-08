@@ -622,7 +622,8 @@ private actor LockScreenWeatherProvider {
             locationSuffix = ""
         }
 
-        let query = "?format=j1&aqi=yes"
+        // wttr.in rejects the unsupported `aqi` option with HTTP 500.
+        let query = "?format=j1"
         let urlString = locationSuffix.isEmpty ? "https://wttr.in/\(query)" : "https://wttr.in/\(locationSuffix)\(query)"
 
         guard let url = URL(string: urlString) else {

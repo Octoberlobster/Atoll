@@ -86,6 +86,22 @@ jobs:
           cp -R \
             "build/DerivedData/Build/Products/Release/${APP_NAME}.app" \
             build/dmg/
+          cp LICENSE NOTICE COPYRIGHT_ASSETS TRADEMARKS ReadMe.md build/dmg/
+          cat > build/dmg/SOURCE.md <<EOF
+          # Unofficial Atoll fork
+
+          Maintained at https://github.com/${GITHUB_REPOSITORY}
+          Based on https://github.com/Ebullioscopic/Atoll
+          This modified build is not an official upstream release.
+
+          Build commit: ${GITHUB_SHA}
+          Source: https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_SHA}
+          Source archive: https://github.com/${GITHUB_REPOSITORY}/archive/${GITHUB_SHA}.tar.gz
+
+          See ReadMe.md for modifications, dates, build instructions, and dependencies.
+          See LICENSE for GNU GPL v3 terms and the warranty disclaimer.
+          Third-party components and assets retain their own licenses.
+          EOF
           ln -s /Applications build/dmg/Applications
           cat > "build/dmg/Install Atoll.command" <<'INSTALLER'
           #!/bin/bash
@@ -157,9 +173,25 @@ jobs:
           TAG="v${{ steps.package.outputs.version }}"
           DMG_NAME="${{ steps.package.outputs.dmg_name }}"
 
+          cat > build/release-notes.md <<EOF
+          Unofficial modified fork of [Ebullioscopic/Atoll](https://github.com/Ebullioscopic/Atoll).
+          Ad-hoc signed build from commit ${GITHUB_SHA}; not notarized by Apple.
+          macOS may require approving the app on first launch.
+
+          ## Source and license
+          - [Source for this exact build](https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_SHA})
+          - [Download source archive](https://github.com/${GITHUB_REPOSITORY}/archive/${GITHUB_SHA}.tar.gz)
+          - [Modification history and build instructions](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/ReadMe.md)
+          - [GNU GPL v3 license and warranty disclaimer](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/LICENSE)
+
+          Third-party components and assets retain their respective licenses.
+          Project license and attribution documents are also included in the DMG.
+          EOF
+
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
             --title "${APP_NAME} ${{ steps.package.outputs.version }}" \
-            --notes "Unsigned build from commit ${GITHUB_SHA}. macOS may require manually approving the app on first launch." \
+            --notes-file build/release-notes.md \
             --prerelease \
             "build/${DMG_NAME}"

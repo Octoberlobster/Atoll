@@ -2,6 +2,34 @@
   <img src=".github/assets/atoll-logo.png" alt="Atoll logo" width="120">
 </p>
 <h1 align="center">Atoll - DynamicIsland for macOS</h1>
+
+> **Unofficial modified fork:** This repository is maintained by
+> [Octoberlobster](https://github.com/Octoberlobster/Atoll) and is based on
+> [Ebullioscopic/Atoll](https://github.com/Ebullioscopic/Atoll). It is not an
+> official upstream release and is not endorsed by the upstream maintainers or Apple.
+> Original authors retain their copyrights. The code remains under the upstream
+> GNU GPL v3 terms (including “or later” where specified); third-party components
+> and assets retain their respective licenses. See [LICENSE](LICENSE),
+> [NOTICE](NOTICE), [COPYRIGHT_ASSETS](COPYRIGHT_ASSETS), and [TRADEMARKS](TRADEMARKS).
+
+### Fork modifications
+
+Changes maintained in this fork include:
+
+- **2026-12-08:** Fixed the lock-screen weather fallback by removing an unsupported
+  wttr.in query parameter; added a local signed build/update script with signature
+  compatibility checks and backups; clarified fork attribution and release source links.
+- **2026-12-08:** Integrated Apple Notes and Reminders, separated Calendar and
+  Reminders views/settings, and improved EventKit reconnection and unavailable-data handling.
+- **2026-11-16:** Adjusted clipboard shortcuts, lock-screen layout, and local
+  development signing settings.
+- **2026-10-28:** Added personal-build packaging and installation instructions.
+
+This is a summary; the [commit history](https://github.com/Octoberlobster/Atoll/commits/dev/)
+records individual changes and dates. You may use, modify, and redistribute the
+GPL-covered code under its license, including for commercial purposes. These
+builds are provided without warranty as described in [LICENSE](LICENSE).
+
 <p align="center">
 <a href="https://trendshift.io/repositories/15291" target="_blank"><img src="https://trendshift.io/api/badge/repositories/15291" alt="Ebullioscopic%2FAtoll | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 </p>
@@ -197,7 +225,34 @@ xcodebuild \
   -scheme DynamicIsland
 ```
 
-Build an unsigned Release app:
+For local development and daily use, build with your Apple Development certificate
+so macOS can recognise later versions and retain existing privacy permissions.
+In Xcode, select your team under the app target's **Signing & Capabilities** for
+Release, and create an Apple Development certificate in **Settings → Accounts →
+Manage Certificates** if needed. Then run:
+
+```bash
+bash scripts/update_local.sh
+```
+
+This builds and validates the Release app without replacing the installed app.
+To build and update `/Applications/Atoll.app`:
+
+```bash
+bash scripts/update_local.sh --install
+```
+
+When migrating from an ad-hoc or differently signed installation for the first
+time, run `bash scripts/update_local.sh --install --accept-signing-change`.
+macOS may ask for permissions once more during this migration. Subsequent updates
+check both versions' signing requirements and stop if the identity changes.
+Keep using the same signing certificate and Release Bundle ID; the Debug app has
+its own Bundle ID and independent permissions. The updater retains a backup of
+the previous app and never resets privacy permissions. Run it as your normal user,
+with write access to `/Applications`, not with `sudo`.
+
+For an unsigned build only (not recommended for daily use; rebuilding can cause
+privacy prompts to recur):
 
 ```bash
 rm -rf build/DerivedData
@@ -295,6 +350,16 @@ These builds do not require an Apple Developer Program membership, but macOS may
 
 ## License
 Atoll is released under the GPL v3 License. Refer to [LICENSE](LICENSE) for the full terms.
+Preserve the original copyright and license notices when redistributing this fork,
+and identify further modifications and their dates. Third-party components and
+assets retain their own terms; the GPL notice does not relicense those materials
+or grant rights to third-party trademarks.
+
+If you distribute a compiled version, also provide the corresponding source for
+that exact version, including your modifications and the necessary build/install
+scripts, in accordance with GPL v3 section 6. Fork release notes link to the build
+commit and its source archive. Local builds use the signing instructions above;
+users sign with their own development certificates.
 
 ## Acknowledgments
 
@@ -333,10 +398,12 @@ Atoll builds upon the work of several open-source projects and draws inspiration
 [![Star History Chart](https://api.star-history.com/svg?repos=Ebullioscopic/Atoll&type=timeline&legend=top-left)](https://www.star-history.com/#Ebullioscopic/Atoll&type=timeline&legend=top-left)
 
 ## Updating Existing Clones
-If you previously cloned DynamicIsland, update the remote to track the Atoll repository:
+For this fork, keep `origin` pointed at the fork and use `upstream` for the original project:
 
 ```bash
-git remote set-url origin https://github.com/Ebullioscopic/Atoll.git
+git remote set-url origin https://github.com/Octoberlobster/Atoll.git
+# Add this remote only if it does not already exist:
+git remote add upstream https://github.com/Ebullioscopic/Atoll.git
 ```
 
 A heartfelt thanks to [TheBoredTeam](https://github.com/TheBoredTeam) for being supportive and being totally awesome, Atoll would not have been possible without Boring.Notch
