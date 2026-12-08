@@ -478,6 +478,8 @@ struct CalendarView: View {
 }
 
 struct StandaloneCalendarView: View {
+    // Home retains its combined agenda; the Calendar tab shows only events.
+    var includesReminders = true
     @EnvironmentObject var vm: DynamicIslandViewModel
     @ObservedObject private var calendarManager = CalendarManager.shared
     @State private var selectedDate = Date()
@@ -525,7 +527,7 @@ struct StandaloneCalendarView: View {
 
     private var filteredEvents: [EventModel] {
         EventListView.filteredEvents(
-            events: calendarManager.events,
+            events: calendarManager.events.filter { includesReminders || !$0.type.isReminder },
             hideCompletedReminders: hideCompletedReminders,
             hideAllDayEvents: hideAllDayEvents
         )

@@ -126,6 +126,7 @@ func enabledStandardTabCount() -> Int {
         count += 1
     }
 
+    if Defaults[.showCalendarTab] { count += 1 }
     if Defaults[.showRemindersTab] { count += 1 }
 
     // Terminal tab

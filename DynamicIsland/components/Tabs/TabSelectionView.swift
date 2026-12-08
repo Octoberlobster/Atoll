@@ -58,6 +58,7 @@ struct TabSelectionView: View {
     @Default(.enableThirdPartyExtensions) private var enableThirdPartyExtensions
     @Default(.enableExtensionNotchExperiences) private var enableExtensionNotchExperiences
     @Default(.enableExtensionNotchTabs) private var enableExtensionNotchTabs
+    @Default(.showCalendarTab) private var showCalendarTab
     @Default(.showRemindersTab) private var showRemindersTab
     @Default(.showCalendar) private var showCalendar
     @Default(.showMirror) private var showMirror
@@ -95,6 +96,9 @@ struct TabSelectionView: View {
             let icon = Defaults[.enableNotes] ? "note.text" : "doc.on.clipboard"
             tabsArray.append(TabModel(label: label, icon: icon, view: .notes))
         }
+        if showCalendarTab {
+            tabsArray.append(TabModel(label: "Calendar", icon: "calendar", view: .calendar))
+        }
         if showRemindersTab {
             tabsArray.append(TabModel(label: "Reminders", icon: "checklist", view: .reminders))
         }
@@ -130,6 +134,7 @@ struct TabSelectionView: View {
         .onAppear {
             ensureValidSelection(with: tabs)
         }
+        .onChange(of: showCalendarTab) { _, _ in ensureValidSelection(with: tabs) }
         .onChange(of: showRemindersTab) { _, _ in ensureValidSelection(with: tabs) }
         .onHover { vm.setScrollGestureSuppression($0, token: scrollSuppressionToken) }
         .onDisappear { vm.setScrollGestureSuppression(false, token: scrollSuppressionToken) }

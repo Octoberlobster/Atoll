@@ -55,6 +55,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
     case extensions
     case timer
     case calendar
+    case reminders
     case hudAndOSD
     case battery
     case stats
@@ -76,7 +77,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .general, .appearance:                                          return .core
         case .media, .liveActivities, .lockScreen, .devices:                 return .mediaAndDisplay
         case .hudAndOSD, .battery:                                           return .system
-        case .timer, .calendar, .notes:                                      return .productivity
+        case .timer, .calendar, .reminders, .notes:                                      return .productivity
         case .clipboard, .screenAssistant, .colorPicker, .shelf,
              .downloads, .shortcuts:                                         return .utilities
         case .stats, .terminal:                                              return .developer
@@ -96,6 +97,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .extensions: return String(localized: "Extensions")
         case .timer: return String(localized: "Timer")
         case .calendar: return String(localized: "Calendar")
+        case .reminders: return String(localized: "Reminders")
         case .hudAndOSD: return String(localized: "Controls")
         case .battery: return String(localized: "Battery")
         case .stats: return String(localized: "Stats")
@@ -122,6 +124,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .extensions: return "puzzlepiece.extension"
         case .timer: return "timer"
         case .calendar: return "calendar"
+        case .reminders: return "checklist"
         case .hudAndOSD: return "dial.medium.fill"
         case .battery: return "battery.100.bolt"
         case .stats: return "chart.xyaxis.line"
@@ -148,6 +151,7 @@ private enum SettingsTab: String, CaseIterable, Identifiable {
         case .extensions: return Color(red: 0.557, green: 0.353, blue: 0.957)
         case .timer: return .red
         case .calendar: return .cyan
+        case .reminders: return .blue
         case .hudAndOSD: return .indigo
         case .battery: return Color(red: 0.202, green: 0.783, blue: 0.348, opacity: 1.000)
         case .stats: return .teal
@@ -330,7 +334,9 @@ private enum SettingsSearchIndex {
         SettingsSearchEntry(tab: .media, title: "Enable album art parallax", keywords: ["parallax", "lock screen", "album art"], highlightID: SettingsTab.media.highlightID(for: "Enable album art parallax")),
         SettingsSearchEntry(tab: .media, title: "Enable album art parallax effect", keywords: ["parallax", "parallax effect", "album art"], highlightID: SettingsTab.media.highlightID(for: "Enable album art parallax effect")),
 
-        // Calendar
+        // Calendar and Reminders have independent destinations.
+        SettingsSearchEntry(tab: .calendar, title: "Show Calendar tab", keywords: ["calendar", "tab"], highlightID: SettingsTab.calendar.highlightID(for: "Show Calendar tab")),
+        SettingsSearchEntry(tab: .reminders, title: "Show Reminders tab", keywords: ["apple reminders", "tasks", "sync"], highlightID: SettingsTab.reminders.highlightID(for: "Show Reminders tab")),
         SettingsSearchEntry(tab: .calendar, title: "Show calendar", keywords: ["calendar", "events"], highlightID: SettingsTab.calendar.highlightID(for: "Show calendar")),
         SettingsSearchEntry(tab: .calendar, title: "Enable reminder live activity", keywords: ["reminder", "live activity"], highlightID: SettingsTab.calendar.highlightID(for: "Enable reminder live activity")),
         SettingsSearchEntry(tab: .calendar, title: "Countdown style", keywords: ["reminder countdown"], highlightID: SettingsTab.calendar.highlightID(for: "Countdown style")),
@@ -809,6 +815,7 @@ struct SettingsView: View {
             // Productivity
             .timer,
             .calendar,
+            .reminders,
             .notes,
             // Utilities
             .clipboard,
@@ -1057,6 +1064,10 @@ struct SettingsView: View {
         case .calendar:
             SettingsForm(tab: .calendar) {
                 CalendarSettings()
+            }
+        case .reminders:
+            SettingsForm(tab: .reminders) {
+                RemindersSettings()
             }
         case .hudAndOSD:
             SettingsForm(tab: .hudAndOSD) {
@@ -3672,9 +3683,50 @@ struct Media: View {
     }
 }
 
+private struct RemindersSettings: View {
+    @ObservedObject private var manager = AppleRemindersManager.shared
+
+    var body: some View {
+        Form {
+            Section("Apple Reminders") {
+                Defaults.Toggle(key: .showRemindersTab) {
+                    Text("Show Reminders tab")
+                }
+                .settingsHighlight(id: SettingsTab.reminders.highlightID(for: "Show Reminders tab"))
+                Text("View and add reminders directly in your Apple Reminders lists. Allow Reminders access from the tab to get started.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Permissions") {
+                if manager.hasAccess {
+                    Label("Full Access", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                } else if manager.authorizationStatus == .notDetermined {
+                    Button("Allow Reminders Access") {
+                        Task { await manager.requestAccess() }
+                    }
+                }
+                Button("Open Reminders Settings") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                if let error = manager.lastError {
+                    Text(error).font(.caption).foregroundStyle(.orange)
+                }
+            }
+        }
+        .task { await manager.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await manager.refresh() }
+        }
+        .navigationTitle("Reminders")
+    }
+}
+
 struct CalendarSettings: View {
     @ObservedObject private var calendarManager = CalendarManager.shared
     @Default(.showCalendar) var showCalendar: Bool
+    @Default(.showCalendarTab) private var showCalendarTab
     @Default(.enableLyrics) private var enableLyrics
     @Default(.enableReminderLiveActivity) var enableReminderLiveActivity
     @Default(.reminderPresentationStyle) var reminderPresentationStyle
@@ -3732,16 +3784,15 @@ struct CalendarSettings: View {
 
     var body: some View {
         Form {
-            Section("Apple Reminders") {
-                Defaults.Toggle(key: .showRemindersTab) {
-                    Text("Show Reminders tab")
+            Section("Calendar") {
+                Defaults.Toggle(key: .showCalendarTab) {
+                    Text("Show Calendar tab")
                 }
-                Text("View and add reminders directly in your Apple Reminders lists. Allow Reminders access from the tab to get started.")
-                    .font(.caption).foregroundStyle(.secondary)
+                .settingsHighlight(id: highlightID("Show Calendar tab"))
             }
 
-            if !calendarManager.hasCalendarAccess || !calendarManager.hasReminderAccess {
-                Text("Calendar or Reminder access is denied. Please enable it in System Settings.")
+            if !calendarManager.hasCalendarAccess {
+                Text("Calendar access is required. Allow access or enable it in System Settings.")
                     .foregroundColor(.red)
                     .multilineTextAlignment(.center)
                     .padding()
@@ -3750,7 +3801,6 @@ struct CalendarSettings: View {
                     Button("Request Access") {
                         Task {
                             await calendarManager.checkCalendarAuthorization()
-                            await calendarManager.checkReminderAuthorization()
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -3770,16 +3820,10 @@ struct CalendarSettings: View {
                         Text(statusText(for: calendarManager.calendarAuthorizationStatus))
                             .foregroundColor(color(for: calendarManager.calendarAuthorizationStatus))
                     }
-                    HStack {
-                        Text("Reminders")
-                        Spacer()
-                        Text(statusText(for: calendarManager.reminderAuthorizationStatus))
-                            .foregroundColor(color(for: calendarManager.reminderAuthorizationStatus))
-                    }
                 }
 
                 Defaults.Toggle(key: .showCalendar) {
-                    Text("Show calendar")
+                    Text("Show calendar on Home")
                 }
                 .settingsHighlight(id: highlightID("Show calendar"))
                 if enableLyrics {
@@ -3801,7 +3845,7 @@ struct CalendarSettings: View {
                 Section(header: Text("All-Day Events")) {
                     Toggle("Hide all-day events", isOn: $hideAllDayEvents)
                         .settingsHighlight(id: highlightID("Hide all-day events"))
-                        .disabled(!showCalendar)
+                        .disabled(!showCalendar && !showCalendarTab)
 
                     Text("Turn this off to include all-day entries in the notch calendar and reminder live activity.")
                         .font(.caption)
@@ -4078,7 +4122,7 @@ struct CalendarSettings: View {
                             .labelsHidden()
                             .toggleStyle(.switch)
                             .controlSize(.mini)
-                            .disabled(!showCalendar)
+                            .disabled(!showCalendar && !showCalendarTab)
                         }) {
                             ForEach(accountCalendars, id: \.id) { calendar in
                                 Toggle(isOn: Binding(
@@ -4096,7 +4140,7 @@ struct CalendarSettings: View {
                                         Text(calendar.title)
                                     }
                                 }
-                                .disabled(!showCalendar)
+                                .disabled(!showCalendar && !showCalendarTab)
                             }
                         }
                     }
@@ -4106,7 +4150,6 @@ struct CalendarSettings: View {
         .onAppear {
             Task {
                 await calendarManager.checkCalendarAuthorization()
-                await calendarManager.checkReminderAuthorization()
             }
         }
         .navigationTitle("Calendar")

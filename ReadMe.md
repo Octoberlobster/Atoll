@@ -152,7 +152,12 @@ list with an optional date and time. Timed tasks get an Apple Reminders alarm;
 notification delivery follows the system's notification settings. Read-only
 lists can be viewed but cannot be changed. Open Apple Reminders for advanced
 editing, recurring-task rules, attachments, and deletion. You can hide the tab
-under **Settings → Calendar → Show Reminders tab**.
+under **Settings → Reminders → Show Reminders tab**.
+
+Calendar and Reminders have separate top tabs and settings pages. The Calendar
+tab shows calendar events and has its own **Show Calendar tab** toggle; it does
+not depend on Reminders access or visibility. The existing calendar on Home is
+retained and can be controlled separately with **Show calendar on Home**.
 
 Run `./scripts/test_apple_reminders.sh` for isolated regression tests. These use a
 simulated repository and never request permission or modify real reminders.

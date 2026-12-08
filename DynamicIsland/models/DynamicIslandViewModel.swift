@@ -436,7 +436,7 @@ class DynamicIslandViewModel: NSObject, ObservableObject {
         let baseSize = Defaults[.enableMinimalisticUI] ? minimalisticOpenNotchSize(isDynamicIslandMode: shouldUseDynamicIslandMode(for: screen)) : openNotchSize
         var adjustedSize = baseSize
 
-        if coordinator.currentView == .reminders {
+        if coordinator.currentView == .calendar || coordinator.currentView == .reminders {
             adjustedSize.height = max(adjustedSize.height, 360)
             return adjustedSize
         }

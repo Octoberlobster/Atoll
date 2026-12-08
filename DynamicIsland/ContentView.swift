@@ -189,7 +189,7 @@ struct ContentView: View {
             return CGSize(width: baseSize.width, height: 250) // Extra height for timer presets
         }
         
-        if coordinator.currentView == .reminders {
+        if coordinator.currentView == .calendar || coordinator.currentView == .reminders {
             return CGSize(width: baseSize.width, height: max(baseSize.height, 360))
         }
 
@@ -1307,6 +1307,8 @@ struct ContentView: View {
                                   NotchColorPickerView()
                             case .notes:
                                 NotchNotesView()
+                            case .calendar:
+                                NotchCalendarView()
                             case .reminders:
                                 NotchRemindersView()
                             case .clipboard:

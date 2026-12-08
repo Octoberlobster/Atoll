@@ -78,6 +78,7 @@ public enum NotchViews {
     case llmUsage
     case colorPicker
     case notes
+    case calendar
     case reminders
     case clipboard
     case terminal

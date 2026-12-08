@@ -1,6 +1,66 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Allow Calendar Access" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許存取行事曆"
+          }
+        }
+      }
+    },
+    "Allow Calendar access to see your events. Reminders has its own tab." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許存取行事曆以查看行程。提醒事項有獨立的分頁。"
+          }
+        }
+      }
+    },
+    "Calendar access is required. Allow access or enable it in System Settings." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要行事曆存取權。請允許存取，或在系統設定中開啟。"
+          }
+        }
+      }
+    },
+    "Open Calendar Settings" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟行事曆權限設定"
+          }
+        }
+      }
+    },
+    "Show Calendar tab" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示行事曆分頁"
+          }
+        }
+      }
+    },
+    "Show calendar on Home" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在首頁顯示行事曆"
+          }
+        }
+      }
+    },
     "Apple Reminders" : {
       "localizations" : {
         "zh-Hant" : {
