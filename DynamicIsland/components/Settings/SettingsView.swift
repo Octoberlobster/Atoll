@@ -338,9 +338,9 @@ private enum SettingsSearchIndex {
         SettingsSearchEntry(tab: .calendar, title: "Show Calendar tab", keywords: ["calendar", "tab"], highlightID: SettingsTab.calendar.highlightID(for: "Show Calendar tab")),
         SettingsSearchEntry(tab: .reminders, title: "Show Reminders tab", keywords: ["apple reminders", "tasks", "sync"], highlightID: SettingsTab.reminders.highlightID(for: "Show Reminders tab")),
         SettingsSearchEntry(tab: .calendar, title: "Show calendar", keywords: ["calendar", "events"], highlightID: SettingsTab.calendar.highlightID(for: "Show calendar")),
-        SettingsSearchEntry(tab: .calendar, title: "Enable reminder live activity", keywords: ["reminder", "live activity"], highlightID: SettingsTab.calendar.highlightID(for: "Enable reminder live activity")),
-        SettingsSearchEntry(tab: .calendar, title: "Countdown style", keywords: ["reminder countdown"], highlightID: SettingsTab.calendar.highlightID(for: "Countdown style")),
-        SettingsSearchEntry(tab: .calendar, title: "Show lock screen reminder", keywords: ["lock screen", "reminder widget"], highlightID: SettingsTab.calendar.highlightID(for: "Show lock screen reminder")),
+        SettingsSearchEntry(tab: .reminders, title: "Enable reminder live activity", keywords: ["reminder", "live activity"], highlightID: SettingsTab.reminders.highlightID(for: "Enable reminder live activity")),
+        SettingsSearchEntry(tab: .reminders, title: "Countdown style", keywords: ["reminder countdown"], highlightID: SettingsTab.reminders.highlightID(for: "Countdown style")),
+        SettingsSearchEntry(tab: .reminders, title: "Show lock screen reminder", keywords: ["lock screen", "reminder widget"], highlightID: SettingsTab.reminders.highlightID(for: "Show lock screen reminder")),
         SettingsSearchEntry(tab: .calendar, title: "Show next calendar event", keywords: ["calendar widget", "lock screen", "next event"], highlightID: SettingsTab.calendar.highlightID(for: "Show next calendar event")),
         SettingsSearchEntry(tab: .calendar, title: "Show events within the next", keywords: ["calendar widget", "lookahead"], highlightID: SettingsTab.calendar.highlightID(for: "Show events within the next")),
         SettingsSearchEntry(tab: .calendar, title: "Show events from all calendars", keywords: ["calendar widget", "selection"], highlightID: SettingsTab.calendar.highlightID(for: "Show events from all calendars")),
@@ -349,9 +349,9 @@ private enum SettingsSearchIndex {
         SettingsSearchEntry(tab: .calendar, title: "Hide active event and show next upcoming event", keywords: ["calendar widget", "after start"], highlightID: SettingsTab.calendar.highlightID(for: "Hide active event and show next upcoming event")),
         SettingsSearchEntry(tab: .calendar, title: "Show time remaining", keywords: ["calendar widget", "remaining"], highlightID: SettingsTab.calendar.highlightID(for: "Show time remaining")),
         SettingsSearchEntry(tab: .calendar, title: "Show start time after event begins", keywords: ["calendar widget", "start time"], highlightID: SettingsTab.calendar.highlightID(for: "Show start time after event begins")),
-        SettingsSearchEntry(tab: .calendar, title: "Chip color", keywords: ["reminder chip", "color"], highlightID: SettingsTab.calendar.highlightID(for: "Chip color")),
+        SettingsSearchEntry(tab: .reminders, title: "Chip color", keywords: ["reminder chip", "color"], highlightID: SettingsTab.reminders.highlightID(for: "Chip color")),
         SettingsSearchEntry(tab: .calendar, title: "Hide all-day events", keywords: ["calendar", "all-day"], highlightID: SettingsTab.calendar.highlightID(for: "Hide all-day events")),
-        SettingsSearchEntry(tab: .calendar, title: "Hide completed reminders", keywords: ["reminder", "completed"], highlightID: SettingsTab.calendar.highlightID(for: "Hide completed reminders")),
+        SettingsSearchEntry(tab: .reminders, title: "Hide completed reminders", keywords: ["reminder", "completed"], highlightID: SettingsTab.reminders.highlightID(for: "Hide completed reminders")),
         SettingsSearchEntry(tab: .calendar, title: "Show full event titles", keywords: ["calendar", "titles"], highlightID: SettingsTab.calendar.highlightID(for: "Show full event titles")),
         SettingsSearchEntry(tab: .calendar, title: "Auto-scroll to next event", keywords: ["calendar", "scroll"], highlightID: SettingsTab.calendar.highlightID(for: "Auto-scroll to next event")),
 
@@ -3684,6 +3684,17 @@ struct Media: View {
 }
 
 private struct RemindersSettings: View {
+    @Default(.enableReminderLiveActivity) private var enableReminderLiveActivity
+    @Default(.reminderPresentationStyle) private var reminderPresentationStyle
+    @Default(.reminderLeadTime) private var reminderLeadTime
+    @Default(.reminderSneakPeekDuration) private var reminderSneakPeekDuration
+    @Default(.enableLockScreenReminderWidget) private var enableLockScreenReminderWidget
+    @Default(.lockScreenReminderChipStyle) private var lockScreenReminderChipStyle
+    @Default(.hideCompletedReminders) private var hideCompletedReminders
+    private func highlightID(_ title: String) -> String {
+        SettingsTab.reminders.highlightID(for: title)
+    }
+
     @ObservedObject private var manager = AppleRemindersManager.shared
 
     var body: some View {
@@ -3714,6 +3725,77 @@ private struct RemindersSettings: View {
                     Text(error).font(.caption).foregroundStyle(.orange)
                 }
             }
+            Section("Live Activity Filter") {
+                Toggle("Hide completed reminders", isOn: $hideCompletedReminders)
+                    .settingsHighlight(id: highlightID("Hide completed reminders"))
+            }
+            Section(header: Text("Reminder Live Activity")) {
+                Defaults.Toggle(key: .enableReminderLiveActivity) {
+                    Text("Enable reminder live activity")
+                }
+                .settingsHighlight(id: highlightID("Enable reminder live activity"))
+
+                SettingsSegmentedPicker(
+                    "Countdown style",
+                    selection: $reminderPresentationStyle,
+                    items: Array(ReminderPresentationStyle.allCases)
+                ) { $0.displayName }
+                .disabled(!enableReminderLiveActivity)
+                .settingsHighlight(id: highlightID("Countdown style"))
+
+                HStack {
+                    Text("Notify before")
+                    Slider(
+                        value: Binding(
+                            get: { Double(reminderLeadTime) },
+                            set: { reminderLeadTime = Int($0) }
+                        ),
+                        in: 1...60,
+                        step: 1
+                    )
+                    .disabled(!enableReminderLiveActivity)
+                    Text("\(reminderLeadTime) min")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 60, alignment: .trailing)
+                }
+
+                HStack {
+                    Text("Sneak peek duration")
+                    Slider(
+                        value: $reminderSneakPeekDuration,
+                        in: 3...20,
+                        step: 1
+                    )
+                    .disabled(!enableReminderLiveActivity)
+                    Text("\(Int(reminderSneakPeekDuration)) s")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 60, alignment: .trailing)
+                }
+            }
+
+            Section(header: Text("Lock Screen Reminder Widget")) {
+                Defaults.Toggle(key: .enableLockScreenReminderWidget) {
+                    Text("Show lock screen reminder")
+                }
+                .disabled(!enableReminderLiveActivity)
+                .help(enableReminderLiveActivity ? "" : "Requires the reminder live activity, which is off in the section above.")
+                .settingsHighlight(id: highlightID("Show lock screen reminder"))
+
+                if !enableReminderLiveActivity {
+                    Text("The lock screen reminder is produced by the reminder live activity, which is currently off above.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                SettingsSegmentedPicker(
+                    "Chip color",
+                    selection: $lockScreenReminderChipStyle,
+                    items: Array(LockScreenReminderChipStyle.allCases)
+                ) { $0.localizedName }
+                .disabled(!enableLockScreenReminderWidget || !enableReminderLiveActivity)
+                .settingsHighlight(id: highlightID("Chip color"))
+            }
+
         }
         .task { await manager.refresh() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -3728,14 +3810,7 @@ struct CalendarSettings: View {
     @Default(.showCalendar) var showCalendar: Bool
     @Default(.showCalendarTab) private var showCalendarTab
     @Default(.enableLyrics) private var enableLyrics
-    @Default(.enableReminderLiveActivity) var enableReminderLiveActivity
-    @Default(.reminderPresentationStyle) var reminderPresentationStyle
-    @Default(.reminderLeadTime) var reminderLeadTime
-    @Default(.reminderSneakPeekDuration) var reminderSneakPeekDuration
-    @Default(.enableLockScreenReminderWidget) var enableLockScreenReminderWidget
-    @Default(.lockScreenReminderChipStyle) var lockScreenReminderChipStyle
     @Default(.hideAllDayEvents) var hideAllDayEvents
-    @Default(.hideCompletedReminders) var hideCompletedReminders
     @Default(.showFullEventTitles) var showFullEventTitles
     @Default(.autoScrollToNextEvent) var autoScrollToNextEvent
     @Default(.lockScreenShowCalendarCountdown) private var lockScreenShowCalendarCountdown
@@ -3789,6 +3864,10 @@ struct CalendarSettings: View {
                     Text("Show Calendar tab")
                 }
                 .settingsHighlight(id: highlightID("Show Calendar tab"))
+                Button("Refresh Calendar") {
+                    Task { await calendarManager.refreshCalendarConnection() }
+                }
+                .disabled(calendarManager.isLoadingCalendars)
             }
 
             if !calendarManager.hasCalendarAccess {
@@ -3834,8 +3913,6 @@ struct CalendarSettings: View {
                 }
 
                 Section(header: Text("Event List")) {
-                    Toggle("Hide completed reminders", isOn: $hideCompletedReminders)
-                        .settingsHighlight(id: highlightID("Hide completed reminders"))
                     Toggle("Show full event titles", isOn: $showFullEventTitles)
                         .settingsHighlight(id: highlightID("Show full event titles"))
                     Toggle("Auto-scroll to next event", isOn: $autoScrollToNextEvent)
@@ -3851,73 +3928,6 @@ struct CalendarSettings: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Section(header: Text("Reminder Live Activity")) {
-                    Defaults.Toggle(key: .enableReminderLiveActivity) {
-                        Text("Enable reminder live activity")
-                    }
-                    .settingsHighlight(id: highlightID("Enable reminder live activity"))
-
-                    SettingsSegmentedPicker(
-                        "Countdown style",
-                        selection: $reminderPresentationStyle,
-                        items: Array(ReminderPresentationStyle.allCases)
-                    ) { $0.displayName }
-                    .disabled(!enableReminderLiveActivity)
-                    .settingsHighlight(id: highlightID("Countdown style"))
-
-                    HStack {
-                        Text("Notify before")
-                        Slider(
-                            value: Binding(
-                                get: { Double(reminderLeadTime) },
-                                set: { reminderLeadTime = Int($0) }
-                            ),
-                            in: 1...60,
-                            step: 1
-                        )
-                        .disabled(!enableReminderLiveActivity)
-                        Text("\(reminderLeadTime) min")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 60, alignment: .trailing)
-                    }
-
-                    HStack {
-                        Text("Sneak peek duration")
-                        Slider(
-                            value: $reminderSneakPeekDuration,
-                            in: 3...20,
-                            step: 1
-                        )
-                        .disabled(!enableReminderLiveActivity)
-                        Text("\(Int(reminderSneakPeekDuration)) s")
-                            .foregroundStyle(.secondary)
-                            .frame(width: 60, alignment: .trailing)
-                    }
-                }
-
-                Section(header: Text("Lock Screen Reminder Widget")) {
-                    Defaults.Toggle(key: .enableLockScreenReminderWidget) {
-                        Text("Show lock screen reminder")
-                    }
-                    .disabled(!enableReminderLiveActivity)
-                    .help(enableReminderLiveActivity ? "" : "Requires the reminder live activity, which is off in the section above.")
-                    .settingsHighlight(id: highlightID("Show lock screen reminder"))
-
-                    if !enableReminderLiveActivity {
-                        Text("The lock screen reminder is produced by the reminder live activity, which is currently off above.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-
-                    SettingsSegmentedPicker(
-                        "Chip color",
-                        selection: $lockScreenReminderChipStyle,
-                        items: Array(LockScreenReminderChipStyle.allCases)
-                    ) { $0.localizedName }
-                    .disabled(!enableLockScreenReminderWidget || !enableReminderLiveActivity)
-                    .settingsHighlight(id: highlightID("Chip color"))
                 }
 
                 Section(
@@ -4101,7 +4111,11 @@ struct CalendarSettings: View {
                 }
 
                 Section(header: Text("Select Calendars")) {
-                    let grouped = Dictionary(grouping: calendarManager.allCalendars, by: \.accountName)
+                    if calendarManager.eventCalendars.isEmpty {
+                        Text("No calendars available. Refresh to reconnect to Apple Calendar.")
+                            .foregroundStyle(.secondary)
+                    }
+                    let grouped = Dictionary(grouping: calendarManager.eventCalendars, by: \.accountName)
                     let sortedAccounts = grouped.keys.sorted()
 
                     ForEach(sortedAccounts, id: \.self) { account in

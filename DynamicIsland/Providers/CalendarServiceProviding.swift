@@ -23,6 +23,7 @@
 import Foundation
 import EventKit
 
+@MainActor
 protocol CalendarServiceProviding {
     func requestAccess() async -> Bool
     func requestAccess(to type: EKEntityType) async -> Bool
@@ -31,8 +32,24 @@ protocol CalendarServiceProviding {
     func setReminderCompleted(reminderID: String, completed: Bool) async
 }
 
+@MainActor
 class CalendarService: CalendarServiceProviding {
     private let store = EKEventStore()
+    private lazy var access = EventKitAccessSession(
+        authorization: { EKEventStore.authorizationStatus(for: $0) },
+        request: { [store] type in
+            switch type {
+            case .event: return try await store.requestFullAccessToEvents()
+            case .reminder: return try await store.requestFullAccessToReminders()
+            @unknown default: return false
+            }
+        },
+        reset: { [store] in store.reset() }
+    )
+
+    func reconnect() {
+        access.invalidate()
+    }
     
     @MainActor
     func requestAccess() async -> Bool {
@@ -43,67 +60,38 @@ class CalendarService: CalendarServiceProviding {
 
     @MainActor
     func requestAccess(to type: EKEntityType) async -> Bool {
-        do {
-            return try await performAccessRequest(for: type)
-        } catch {
-            print("Calendar access error: \(error)")
-            return false
-        }
+        await access.connect(to: type, allowPrompt: true)
     }
 
-    private func performAccessRequest(for type: EKEntityType) async throws -> Bool {
-        switch type {
-        case .event:
-            return try await store.requestFullAccessToEvents()
-        case .reminder:
-            return try await store.requestFullAccessToReminders()
-        @unknown default:
-            return false
-        }
-    }
-    
-    private func hasAccess(to entityType: EKEntityType) -> Bool {
-        let status = EKEventStore.authorizationStatus(for: entityType)
-        return status == .fullAccess
-    }
-    
     func calendars() async -> [CalendarModel] {
-        var calendars: [EKCalendar] = []
-        
-        for type in [EKEntityType.event, .reminder] where hasAccess(to: type) {
-            calendars.append(contentsOf: store.calendars(for: type))
-        }
-        
+        let eventAccess = await access.connect(to: .event)
+        let reminderAccess = await access.connect(to: .reminder)
+        // Finish access/reset operations before holding any EventKit objects.
+        let calendars = (eventAccess ? store.calendars(for: .event) : [])
+            + (reminderAccess ? store.calendars(for: .reminder) : [])
         return calendars.map { CalendarModel(from: $0) }
     }
-    
+
     func events(from start: Date, to end: Date, calendars ids: [String]) async -> [EventModel] {
-        let allCalendars = await self.calendars()
-        let filteredCalendars = allCalendars.filter { ids.isEmpty || ids.contains($0.id) }
-        let ekCalendars = filteredCalendars.compactMap { calendarModel in
-            store.calendars(for: .event).first { $0.calendarIdentifier == calendarModel.id } ??
-            store.calendars(for: .reminder).first { $0.calendarIdentifier == calendarModel.id }
-        }
-        
+        let eventAccess = await access.connect(to: .event)
+        let reminderAccess = await access.connect(to: .reminder)
+        let selected = Set(ids)
         var events: [EventModel] = []
-        
-        // Fetch regular events
-        if hasAccess(to: .event) {
-            let eventCalendars = ekCalendars.filter { store.calendars(for: .event).contains($0) }
-            let predicate = store.predicateForEvents(withStart: start, end: end, calendars: eventCalendars)
-            let ekEvents = store.events(matching: predicate)
-            events.append(contentsOf: ekEvents.compactMap { EventModel(from: $0) })
+        if eventAccess {
+            let calendars = store.calendars(for: .event).filter { selected.contains($0.calendarIdentifier) }
+            // An empty selection must not turn into EventKit's "all calendars".
+            if !calendars.isEmpty {
+                let predicate = store.predicateForEvents(withStart: start, end: end, calendars: calendars)
+                events = store.events(matching: predicate).compactMap { EventModel(from: $0) }
+            }
         }
-        
-        // Fetch reminders
-        if hasAccess(to: .reminder) {
-            let reminderCalendars = ekCalendars.filter { store.calendars(for: .reminder).contains($0) }
-            events.append(contentsOf: await fetchReminders(from: start, to: end, calendars: reminderCalendars))
+        if reminderAccess {
+            let calendars = store.calendars(for: .reminder).filter { selected.contains($0.calendarIdentifier) }
+            events += await fetchReminders(from: start, to: end, calendars: calendars)
         }
-        
         return events.sorted { $0.start < $1.start }
     }
-    
+
     private func fetchReminders(from start: Date, to end: Date, calendars: [EKCalendar]) async -> [EventModel] {
         guard !calendars.isEmpty else { return [] }
 

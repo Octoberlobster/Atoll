@@ -436,17 +436,19 @@ struct CalendarView: View {
             }
 
             let filteredEvents = EventListView.filteredEvents(
-                events: calendarManager.events,
+                events: calendarManager.events.filter { !$0.type.isReminder },
                 hideCompletedReminders: hideCompletedReminders,
                 hideAllDayEvents: hideAllDayEvents
             )
-            if filteredEvents.isEmpty {
+            if calendarManager.eventCalendars.isEmpty || !calendarManager.hasCalendarAccess {
+                CalendarAvailabilityView()
+            } else if filteredEvents.isEmpty {
                 // Centre it in the space left under the header rather than
                 // hanging it off the header with all the slack below.
                 EmptyEventsView(selectedDate: selectedDate)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                EventListView(events: calendarManager.events, selectedDate: selectedDate)
+                EventListView(events: calendarManager.events.filter { !$0.type.isReminder }, selectedDate: selectedDate)
             }
         }
         .listRowBackground(Color.clear)
@@ -478,8 +480,8 @@ struct CalendarView: View {
 }
 
 struct StandaloneCalendarView: View {
-    // Home retains its combined agenda; the Calendar tab shows only events.
-    var includesReminders = true
+    // Both Calendar and Home show events; tasks live in Reminders.
+    var includesReminders = false
     @EnvironmentObject var vm: DynamicIslandViewModel
     @ObservedObject private var calendarManager = CalendarManager.shared
     @State private var selectedDate = Date()
@@ -685,7 +687,9 @@ struct StandaloneCalendarView: View {
 
     private var rightEventsPane: some View {
         Group {
-            if filteredEvents.isEmpty {
+            if calendarManager.eventCalendars.isEmpty || !calendarManager.hasCalendarAccess {
+                CalendarAvailabilityView()
+            } else if filteredEvents.isEmpty {
                 EmptyEventsView(selectedDate: selectedDate)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

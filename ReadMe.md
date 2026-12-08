@@ -157,7 +157,12 @@ under **Settings → Reminders → Show Reminders tab**.
 Calendar and Reminders have separate top tabs and settings pages. The Calendar
 tab shows calendar events and has its own **Show Calendar tab** toggle; it does
 not depend on Reminders access or visibility. The existing calendar on Home is
-retained and can be controlled separately with **Show calendar on Home**.
+retained and can be controlled separately with **Show calendar on Home**. Both
+calendar views show events; tasks and reminder alert controls live in Reminders.
+If the calendar connection is unavailable, use **Refresh Calendar** to reconnect;
+Atoll distinguishes an unavailable calendar store from a day with no events.
+Run `./scripts/test_calendar_access.sh` to check connection, permission changes,
+concurrent refreshes, and retry behavior without accessing personal calendars.
 
 Run `./scripts/test_apple_reminders.sh` for isolated regression tests. These use a
 simulated repository and never request permission or modify real reminders.

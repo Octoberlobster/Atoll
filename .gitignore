@@ -144,6 +144,7 @@ PrivateWorks
 *.sh
 !scripts/test_apple_notes.sh
 !scripts/test_apple_reminders.sh
+!scripts/test_calendar_access.sh
 comparison_report.json
 *.txt
 ANIMATION_DEBUG_GUIDE.md

@@ -33,7 +33,7 @@ enum OnboardingStep {
     case finished
 }
 
-private let calendarService = CalendarService()
+@MainActor private let calendarService = CalendarService()
 
 struct OnboardingView: View {
     @State private var step: OnboardingStep = .welcome

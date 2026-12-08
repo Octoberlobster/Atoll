@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D7AA33000000000000000001 /* EventKitAccessSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7AA33000000000000000002 /* EventKitAccessSessionTests.swift */; };
 		D7AA22000000000000000001 /* AppleRemindersTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7AA22000000000000000002 /* AppleRemindersTests.swift */; };
 		D7AA11000000000000000001 /* AppleNotesSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7AA11000000000000000002 /* AppleNotesSyncTests.swift */; };
 		63A78415C5726BE9C806EFAF /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 47C39E67B09152F6665ED683 /* Cocoa.framework */; };
@@ -83,6 +84,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		D7AA33000000000000000002 /* EventKitAccessSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventKitAccessSessionTests.swift; sourceTree = "<group>"; };
 		D7AA22000000000000000002 /* AppleRemindersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleRemindersTests.swift; sourceTree = "<group>"; };
 		D7AA11000000000000000002 /* AppleNotesSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleNotesSyncTests.swift; sourceTree = "<group>"; };
 		0796C681D7B557C0110EC381 /* DynamicIslandTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DynamicIslandTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -236,6 +238,7 @@
 				A1B2C3D40000000000000002 /* LyricsMetadataTests.swift */,
 				A1B2C3D40000000000000004 /* NetEaseLyricsTests.swift */,
 				A1B2C3D4E5F60718293A4B5D /* ExtensionRPCServerTests.swift */,
+				D7AA33000000000000000002 /* EventKitAccessSessionTests.swift */,
 				D7AA22000000000000000002 /* AppleRemindersTests.swift */,
 				D7AA11000000000000000002 /* AppleNotesSyncTests.swift */,
 				C1A2B3C4D5E6F70819AB2C3E /* ClipboardHistoryPersistenceTests.swift */,
@@ -526,6 +529,7 @@
 				A1B2C3D40000000000000001 /* LyricsMetadataTests.swift in Sources */,
 				A1B2C3D40000000000000003 /* NetEaseLyricsTests.swift in Sources */,
 				A1B2C3D4E5F60718293A4B5C /* ExtensionRPCServerTests.swift in Sources */,
+				D7AA33000000000000000001 /* EventKitAccessSessionTests.swift in Sources */,
 				D7AA22000000000000000001 /* AppleRemindersTests.swift in Sources */,
 				D7AA11000000000000000001 /* AppleNotesSyncTests.swift in Sources */,
 				C1A2B3C4D5E6F70819AB2C3D /* ClipboardHistoryPersistenceTests.swift in Sources */,

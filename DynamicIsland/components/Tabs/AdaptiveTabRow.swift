@@ -19,7 +19,7 @@ struct AdaptiveTabRow: View {
         GeometryReader { geometry in
             let gaps = CGFloat(max(1, itemCount - 1))
             let availableSpacing = (geometry.size.width - CGFloat(itemCount) * Self.buttonWidth) / gaps
-            let spacing = min(24, max(4, availableSpacing))
+            let spacing = min(24, max(2, availableSpacing))
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     content(spacing)

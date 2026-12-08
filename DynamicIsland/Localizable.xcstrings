@@ -1,6 +1,56 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "No calendars available. Refresh to reconnect to Apple Calendar." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取行事曆。請重新整理以連接 Apple 行事曆。"
+          }
+        }
+      }
+    },
+    "Refresh Calendar" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新整理行事曆"
+          }
+        }
+      }
+    },
+    "Loading calendars…" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在載入行事曆⋯"
+          }
+        }
+      }
+    },
+    "Calendar access is required." : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要行事曆存取權。"
+          }
+        }
+      }
+    },
+    "Live Activity Filter" : {
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態篩選"
+          }
+        }
+      }
+    },
     "Allow Calendar Access" : {
       "localizations" : {
         "zh-Hant" : {

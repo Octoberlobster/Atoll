@@ -30,6 +30,8 @@ import SwiftUI
 class CalendarManager: ObservableObject {
     static let shared = CalendarManager()
 
+    @Published private(set) var isLoadingCalendars = false
+    @Published private(set) var hasLoadedCalendars = false
     @Published var currentWeekStartDate: Date
     @Published var events: [EventModel] = []
     @Published var allCalendars: [CalendarModel] = []
@@ -66,6 +68,7 @@ class CalendarManager: ObservableObject {
         startLockScreenRefreshLoop()
         Task {
             await reloadCalendarAndReminderLists()
+            await updateEvents(force: true)
         }
     }
 
@@ -126,11 +129,24 @@ class CalendarManager: ObservableObject {
 
     @MainActor
     func reloadCalendarAndReminderLists() async {
+        isLoadingCalendars = true
+        defer { isLoadingCalendars = false }
+        calendarAuthorizationStatus = EKEventStore.authorizationStatus(for: .event)
+        reminderAuthorizationStatus = EKEventStore.authorizationStatus(for: .reminder)
         let allCalendars = await calendarService.calendars()
+        hasLoadedCalendars = true
         eventCalendars = allCalendars.filter { !$0.isReminder }
         reminderLists = allCalendars.filter { $0.isReminder }
         self.allCalendars = allCalendars
         updateSelectedCalendars()
+    }
+
+    func refreshCalendarConnection() async {
+        guard !isLoadingCalendars else { return }
+        calendarService.reconnect()
+        await reloadCalendarAndReminderLists()
+        await updateEvents(force: true)
+        await updateLockScreenEvents(force: true)
     }
 
     @MainActor
@@ -378,6 +394,9 @@ class CalendarManager: ObservableObject {
             )
         }
 
+        // A date change may have started another request while EventKit was
+        // fetching. Do not replace the selected day's agenda with an older day.
+        guard currentWeekStartDate == startDate else { return }
         self.events = events
         lastEventsFetchDate = Date()
     }
